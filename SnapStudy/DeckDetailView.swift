@@ -19,6 +19,7 @@ struct DeckDetailView: View {
                     }
                 }
                 .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
+                .listRowSeparator(.hidden)
 
                 Button {
                     session = ReviewSession(title: deck.title, cards: due)
@@ -39,7 +40,7 @@ struct DeckDetailView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(card.front).font(.headline)
                         Text(card.back).foregroundStyle(.secondary)
-                        Text(card.isDue ? "Due now" : "Due \(card.dueDate.formatted(.relative(presentation: .named)))")
+                        Text(dueText(for: card))
                             .font(.caption)
                             .foregroundStyle(card.isDue ? .orange : .secondary)
                     }
@@ -51,6 +52,7 @@ struct DeckDetailView: View {
             }
         }
         .navigationTitle(deck.title)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Menu {
                 Button("Delete Deck", systemImage: "trash", role: .destructive) {
@@ -72,6 +74,25 @@ struct DeckDetailView: View {
             ReviewView(session: session)
         }
     }
+
+    /// Counts calendar days, not hours. The scheduler makes cards due at the start of
+    /// a day, so a card due tomorrow at midnight reads "Due tomorrow", not "in 5 hours".
+    private func dueText(for card: Card) -> String {
+        if card.isDue { return "Due now" }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        let dueDay = calendar.startOfDay(for: card.dueDate)
+        let days = calendar.dateComponents([.day], from: today, to: dueDay).day ?? 0
+        switch days {
+        case 0:
+            // Cards rated Again come back later today, e.g. "Due in 9 minutes".
+            return "Due \(card.dueDate.formatted(.relative(presentation: .named)))"
+        case 1:
+            return "Due tomorrow"
+        default:
+            return "Due in \(days) days"
+        }
+    }
 }
 
 struct StatTile: View {
@@ -90,5 +111,7 @@ struct StatTile: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+        // VoiceOver reads the number and caption together, e.g. "4, New".
+        .accessibilityElement(children: .combine)
     }
 }

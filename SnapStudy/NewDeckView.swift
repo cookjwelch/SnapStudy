@@ -92,6 +92,12 @@ struct NewDeckView: View {
                                 .scaledToFit()
                                 .frame(height: 180)
                                 .clipShape(RoundedRectangle(cornerRadius: 10))
+                                // A thin border so white pages stand out from the white background.
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 10)
+                                        .stroke(.secondary.opacity(0.4), lineWidth: 1)
+                                }
+                                .accessibilityLabel("Scanned page")
                                 .overlay(alignment: .topTrailing) {
                                     Button {
                                         pages.removeAll { $0.id == page.id }
@@ -101,6 +107,7 @@ struct NewDeckView: View {
                                             .symbolRenderingMode(.palette)
                                             .foregroundStyle(.white, .black.opacity(0.6))
                                     }
+                                    .accessibilityLabel("Remove page")
                                     .padding(6)
                                 }
                         }

@@ -78,6 +78,9 @@ struct DueBanner: View {
             Label("All caught up for today", systemImage: "checkmark.circle.fill")
                 .foregroundStyle(.green)
                 .padding(.vertical, 8)
+                // Without this, VoiceOver reads the checkmark icon as "Selected".
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("All caught up for today")
         } else {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {

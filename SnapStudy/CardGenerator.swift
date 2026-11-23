@@ -4,6 +4,7 @@ import FirebaseAILogic
 enum GenerationError: LocalizedError {
     case notEnoughText
     case badResponse
+    case serviceUnavailable
 
     var errorDescription: String? {
         switch self {
@@ -11,6 +12,8 @@ enum GenerationError: LocalizedError {
             "Couldn't find enough readable text on these pages. Try a clearer scan or a page with more words."
         case .badResponse:
             "The AI response couldn't be turned into flashcards. Please try again."
+        case .serviceUnavailable:
+            "Couldn't reach the AI service right now. Check your internet connection and try again in a moment."
         }
     }
 }
@@ -87,9 +90,15 @@ enum CardGenerator {
                 guard !cards.isEmpty else { throw GenerationError.badResponse }
                 return GeneratedDeck(title: deck.title, cards: cards)
             } catch {
+                print("😡 ERROR: \(error) generating cards with \(modelName)")
                 lastError = error
             }
         }
-        throw lastError
+
+        // Firebase errors are technical (for example "GenerateContentError error 0"),
+        // so the user sees a plain message and the details stay in the console.
+        if lastError is GenerationError { throw lastError }
+        if lastError is DecodingError { throw GenerationError.badResponse }
+        throw GenerationError.serviceUnavailable
     }
 }

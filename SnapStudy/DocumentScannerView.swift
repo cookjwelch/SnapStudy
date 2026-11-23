@@ -8,7 +8,14 @@ struct DocumentScannerView: UIViewControllerRepresentable {
     var onFinish: ([UIImage]) -> Void
     var onCancel: () -> Void
 
-    static var isSupported: Bool { VNDocumentCameraViewController.isSupported }
+    static var isSupported: Bool {
+        #if targetEnvironment(simulator)
+        // The Simulator has no camera, even though VisionKit may report support.
+        return false
+        #else
+        return VNDocumentCameraViewController.isSupported
+        #endif
+    }
 
     func makeUIViewController(context: Context) -> VNDocumentCameraViewController {
         let controller = VNDocumentCameraViewController()
