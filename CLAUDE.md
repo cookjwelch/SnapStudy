@@ -1,0 +1,151 @@
+# SnapStudy
+
+SnapStudy is an iPhone app for students. You scan class slides, handouts or handwritten notes with the camera. The app reads the text on device, uses AI to turn it into flashcards, and then schedules reviews with a spaced-repetition algorithm so you study each card right before you would forget it.
+
+This is my final project for BZAN 8165 (SwiftUI app development) at Boston College. The course is about building apps with AI assistance, so you are my pair programmer. I need to present this app live and explain how it works, so keep the code readable and explain your changes in plain language.
+
+## Grading goal
+
+There is no rubric checklist. Grades in the A range go to projects that are clearly more complex and elegant than peer work and that apply techniques the class did not teach. Every top project at last year's showcase had at least one significant self-taught component built into the core of the app. Polish and a demo that works every time matter as much as features. An app that only works some of the time drops below a B.
+
+The techniques in this app that go beyond class:
+
+1. VisionKit document camera, wrapped for SwiftUI with UIViewControllerRepresentable
+2. On-device text recognition with the Vision framework
+3. Generative AI with structured JSON output through Firebase AI Logic (Gemini)
+4. A custom spaced-repetition scheduler (modified SM-2) written by hand, with unit tests
+
+Course techniques it also uses: SwiftUI navigation, sheets, forms, @Observable state, Firebase Auth, Firestore with Codable, PhotosPicker, async/await.
+
+## Tech stack
+
+- Swift and SwiftUI, minimum deployment target iOS 27.2
+- Observation framework (@Observable) with stores injected through `.environment`
+- Firebase iOS SDK through Swift Package Manager, with the FirebaseAuth, FirebaseFirestore and FirebaseAILogic products
+- Swift Testing for unit tests
+- No other third-party packages
+
+## File map
+
+```
+SnapStudy/
+  App/SnapStudyApp.swift          App entry, Firebase setup, RootView (login gate, starts listeners)
+  Models/Models.swift             Deck, Card (with spaced-repetition fields), DraftCard, GeneratedDeck
+  Services/Scheduler.swift        Rating enum and the SM-2 scheduler (pure function, no Firebase)
+  Services/TextRecognizer.swift   Vision OCR over page images, plus image prep helper
+  Services/CardGenerator.swift    Prompt, JSON schema and Gemini call that returns a GeneratedDeck
+  Services/AuthService.swift      Email/password auth state
+  Services/DeckStore.swift        Firestore listeners, queries (due cards, stage counts), writes
+  Views/LoginView.swift
+  Views/DeckListView.swift        Home screen with due banner and deck list, plus ReviewSession
+  Views/NewDeckView.swift         Scan or pick pages, OCR, generate, edit drafts, save
+  Views/DeckDetailView.swift      Stage stats, study button, card list, delete deck
+  Views/ReviewView.swift          Flip-card review with Again/Hard/Good/Easy and FlashcardView
+  Views/DocumentScannerView.swift VisionKit wrapper
+SnapStudyTests/
+  SchedulerTests.swift
+```
+
+## Data model
+
+Firestore layout:
+
+```
+users/{uid}/decks/{deckId}   title, createdAt, sourcePageCount
+users/{uid}/cards/{cardId}   deckId, front, back, ease, interval, reps, lapses, dueDate, lastReviewed
+```
+
+Cards are stored flat under the user (not nested under decks) so "due today across all decks" stays a simple query. DeckStore keeps everything in memory with real-time snapshot listeners and filters locally. Data per user is small, so this is fine.
+
+Firestore security rules:
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
+```
+
+## Scheduler rules
+
+Do not simplify or replace these without asking me. The scheduler is one of the main things I will explain in my presentation.
+
+- Again resets reps to 0, adds a lapse, lowers ease by 0.2, and makes the card due in 10 minutes. In a review session the card also goes to the back of the queue.
+- The first success gives 1 day (3 if Easy). The second gives 6 days (3 if Hard, 8 if Easy).
+- After that, the next interval is the current interval times a multiplier. Hard is 1.2, Good is ease, Easy is ease times 1.3. The interval always grows by at least one day.
+- Ease uses the SM-2 formula `ease + 0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)` with q = 3, 4 or 5, and never drops below 1.3.
+- Due dates land at the start of the target day.
+- A card is New if it has never been reviewed, Mastered if its interval is 21 days or more, and Learning otherwise.
+
+`Scheduler.review` must stay a pure function with `now` and `calendar` parameters so it stays testable.
+
+## Setup checklist (my steps, already done unless unchecked)
+
+- [ ] Create the Xcode project. iOS App named SnapStudy, SwiftUI, Swift Testing, minimum iOS 27.2.
+- [ ] Delete the generated ContentView.swift and the generated App file, then add the files from this folder.
+- [ ] In the Firebase console, create a project, add the iOS app with the same bundle ID, and add GoogleService-Info.plist to the Xcode target.
+- [ ] Enable Authentication with Email/Password.
+- [ ] Create a Firestore database and paste in the rules above.
+- [ ] Enable Firebase AI Logic and choose the Gemini Developer API.
+- [ ] Add the firebase-ios-sdk package (https://github.com/firebase/firebase-ios-sdk) with FirebaseAuth, FirebaseFirestore and FirebaseAILogic.
+- [ ] Add "Privacy - Camera Usage Description" to the target's Info settings. Suggested text is "SnapStudy uses the camera to scan your class notes."
+- [ ] Add SchedulerTests.swift to the test target.
+- [ ] Run on a real iPhone. The document scanner does not work in the Simulator, but photo import does.
+
+## Roadmap
+
+The starter code for week 1 and most of week 2 was written outside Xcode and has never been compiled. The first job is to get it building.
+
+### Week 1: risky parts first
+- [ ] Get the project compiling. Fix any errors from SDK version differences or Swift 6 concurrency checking without changing behavior.
+- [ ] Scan a page on device and confirm OCR text appears in the "Text the app read" section.
+- [ ] Confirm Gemini returns cards that decode. If the model name in CardGenerator is wrong, check the Firebase AI Logic docs for the current Flash model.
+- [ ] Run SchedulerTests and make sure they all pass.
+
+### Week 2: core loop
+- [ ] Sign up, sign in and sign out all work.
+- [ ] Saving a deck writes the deck and its cards. They show up on the home screen in real time.
+- [ ] A review session updates each card's schedule in Firestore, and due counts update right away.
+- [ ] Deleting cards and decks works.
+
+### Week 3: polish
+- [ ] A daily local notification at a time I choose when cards are due (UserNotifications).
+- [ ] A Stats screen with a Swift Charts chart of cards by stage and reviews per day. Reviews per day needs a small review log (one document per review with cardId, rating and date).
+- [ ] Better empty, loading and error states everywhere. Make the generating step feel fast, for example by showing the page thumbnails while waiting.
+- [ ] Consistent visual style with an app icon, accent color and a launch screen.
+- [ ] Accessibility checks with Dynamic Type and VoiceOver labels on the flashcard and rating buttons.
+
+### Stretch (only if everything above is solid)
+- [ ] PDF import with fileImporter and PDFKit, using the same pipeline.
+- [ ] When a page has very little text (a diagram slide), send the image itself to Gemini instead of the OCR text.
+- [ ] Practice mode that quizzes all cards in a deck without changing their schedules.
+- [ ] A home screen widget showing cards due. This needs an App Group and shared storage, so it is harder than it looks.
+
+### Demo prep
+- [ ] A demo account with two or three decks that have a week of review history, so the scheduling is visible.
+- [ ] A fresh page ready to scan live in front of the class.
+- [ ] A backup screen recording in case the Wi-Fi fails.
+
+## How to work with me
+
+- Work on one roadmap item at a time. Build after every change and fix compiler errors before moving on.
+- Keep views small. Pull subviews out once a view body gets long.
+- Keep Firebase code in the services. Views talk to DeckStore and AuthService, never to Firestore directly.
+- Use async/await, not completion handlers, wherever the SDK allows it.
+- Do not add new packages or switch AI providers without asking.
+- After each change, tell me in two or three sentences what you changed and why, in words I can repeat in my presentation.
+- If something needs a step in the Firebase console or Xcode settings that you cannot do, tell me exactly what to click.
+- In comments, docs and UI text, never use em dashes.
+
+## Known gotchas
+
+- VNDocumentCameraViewController.isSupported is false in the Simulator, so the Scan button is disabled there. Use photo import to test in the Simulator.
+- FirebaseApp.configure() has to run before AuthService or DeckStore is created. That is why SnapStudyApp builds them in init().
+- Firestore snapshot listeners call back on the main thread, which is why DeckStore uses MainActor.assumeIsolated.
+- `@DocumentID` fields are ignored when writing, so saving a Card with setData(from:) does not write an id field.
+- In older Firebase SDK versions the AI module was imported as FirebaseAI rather than FirebaseAILogic. Match whatever the installed SDK uses.
+- A batch commit does not finish until the server confirms it, so saving can hang while offline. That is fine for the demo, but show a spinner.

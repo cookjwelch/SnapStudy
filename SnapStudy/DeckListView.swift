@@ -1,0 +1,123 @@
+import SwiftUI
+
+/// A set of cards to review, presented full screen.
+struct ReviewSession: Identifiable {
+    let id = UUID()
+    let title: String
+    let cards: [Card]
+}
+
+/// Home screen: today's due count plus every deck.
+struct DeckListView: View {
+    @Environment(DeckStore.self) private var store
+    @Environment(AuthService.self) private var auth
+    @State private var showNewDeck = false
+    @State private var session: ReviewSession?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    DueBanner(count: store.dueCards().count) {
+                        session = ReviewSession(title: "All Decks", cards: store.dueCards())
+                    }
+                }
+
+                Section("Decks") {
+                    if store.decks.isEmpty {
+                        Text("No decks yet. Tap + to scan your first page.")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(store.decks) { deck in
+                        NavigationLink(value: deck) {
+                            DeckRow(
+                                deck: deck,
+                                total: store.cards(in: deck).count,
+                                due: store.dueCards(in: deck).count
+                            )
+                        }
+                    }
+                }
+            }
+            .navigationTitle("SnapStudy")
+            .navigationDestination(for: Deck.self) { deck in
+                DeckDetailView(deck: deck)
+            }
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        showNewDeck = true
+                    } label: {
+                        Label("New Deck", systemImage: "plus")
+                    }
+                }
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu {
+                        Button("Sign Out", role: .destructive) { auth.signOut() }
+                    } label: {
+                        Image(systemName: "person.crop.circle")
+                    }
+                }
+            }
+            .sheet(isPresented: $showNewDeck) {
+                NewDeckView()
+            }
+            .fullScreenCover(item: $session) { session in
+                ReviewView(session: session)
+            }
+        }
+    }
+}
+
+struct DueBanner: View {
+    let count: Int
+    let onStart: () -> Void
+
+    var body: some View {
+        if count == 0 {
+            Label("All caught up for today", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+                .padding(.vertical, 8)
+        } else {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(count)")
+                        .font(.system(size: 40, weight: .bold, design: .rounded))
+                    Text(count == 1 ? "card due today" : "cards due today")
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Start Review", action: onStart)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+            }
+            .padding(.vertical, 8)
+        }
+    }
+}
+
+struct DeckRow: View {
+    let deck: Deck
+    let total: Int
+    let due: Int
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(deck.title).font(.headline)
+                Text("\(total) cards")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if due > 0 {
+                Text("\(due) due")
+                    .font(.caption.bold())
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(.orange.opacity(0.2), in: Capsule())
+                    .foregroundStyle(.orange)
+            }
+        }
+    }
+}

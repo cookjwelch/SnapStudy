@@ -1,0 +1,150 @@
+import Foundation
+import FirebaseFirestore
+import Observation
+
+enum StoreError: LocalizedError {
+    case notSignedIn
+    var errorDescription: String? { "You need to be signed in." }
+}
+
+/// Owns all decks and cards for the signed-in user.
+/// Real-time Firestore listeners keep `decks` and `cards` in sync across devices.
+@MainActor
+@Observable
+final class DeckStore {
+    private(set) var decks: [Deck] = []
+    private(set) var cards: [Card] = []
+    var errorMessage: String?
+
+    @ObservationIgnored private var listeners: [ListenerRegistration] = []
+    @ObservationIgnored private var uid: String?
+
+    private var db: Firestore { Firestore.firestore() }
+
+    private func userRef(_ uid: String) -> DocumentReference {
+        db.collection("users").document(uid)
+    }
+
+    // MARK: - Listening
+
+    func start(uid: String) {
+        guard uid != self.uid else { return }
+        stop()
+        self.uid = uid
+        let user = userRef(uid)
+
+        // Firestore delivers snapshots on the main thread, so assumeIsolated is safe here.
+        listeners.append(
+            user.collection("decks")
+                .order(by: "createdAt", descending: true)
+                .addSnapshotListener { [weak self] snapshot, error in
+                    MainActor.assumeIsolated {
+                        guard let self else { return }
+                        if let error {
+                            self.errorMessage = error.localizedDescription
+                            return
+                        }
+                        self.decks = snapshot?.documents.compactMap { try? $0.data(as: Deck.self) } ?? []
+                    }
+                }
+        )
+
+        listeners.append(
+            user.collection("cards")
+                .addSnapshotListener { [weak self] snapshot, error in
+                    MainActor.assumeIsolated {
+                        guard let self else { return }
+                        if let error {
+                            self.errorMessage = error.localizedDescription
+                            return
+                        }
+                        self.cards = snapshot?.documents.compactMap { try? $0.data(as: Card.self) } ?? []
+                    }
+                }
+        )
+    }
+
+    func stop() {
+        listeners.forEach { $0.remove() }
+        listeners = []
+        uid = nil
+        decks = []
+        cards = []
+    }
+
+    // MARK: - Queries
+
+    func cards(in deck: Deck) -> [Card] {
+        cards.filter { $0.deckId == deck.id }.sorted { $0.dueDate < $1.dueDate }
+    }
+
+    /// Cards due now, oldest first. Pass a deck to limit to that deck.
+    func dueCards(in deck: Deck? = nil, now: Date = .now) -> [Card] {
+        cards
+            .filter { $0.dueDate <= now && (deck == nil || $0.deckId == deck?.id) }
+            .sorted { $0.dueDate < $1.dueDate }
+    }
+
+    func count(_ stage: Card.Stage, in deck: Deck? = nil) -> Int {
+        cards.filter { $0.stage == stage && (deck == nil || $0.deckId == deck?.id) }.count
+    }
+
+    // MARK: - Writes
+
+    /// Saves a new deck and all its cards in one atomic batch.
+    func createDeck(title: String, pageCount: Int, drafts: [DraftCard]) async throws {
+        guard let uid else { throw StoreError.notSignedIn }
+        let user = userRef(uid)
+        let deckRef = user.collection("decks").document()
+        let batch = db.batch()
+
+        let deck = Deck(id: nil, title: title, createdAt: .now, sourcePageCount: pageCount)
+        try batch.setData(from: deck, forDocument: deckRef)
+
+        for draft in drafts {
+            let card = Card(id: nil, deckId: deckRef.documentID, front: draft.front, back: draft.back)
+            try batch.setData(from: card, forDocument: user.collection("cards").document())
+        }
+        try await batch.commit()
+    }
+
+    /// Applies a rating, updates the UI right away, saves to Firestore,
+    /// and returns the updated card.
+    @discardableResult
+    func record(_ rating: Rating, for card: Card) -> Card {
+        let updated = Scheduler.review(card, rating: rating)
+        if let index = cards.firstIndex(where: { $0.id == card.id }) {
+            cards[index] = updated
+        }
+        save(updated)
+        return updated
+    }
+
+    func save(_ card: Card) {
+        guard let uid, let id = card.id else { return }
+        do {
+            try userRef(uid).collection("cards").document(id).setData(from: card)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func delete(_ card: Card) {
+        guard let uid, let id = card.id else { return }
+        userRef(uid).collection("cards").document(id).delete()
+    }
+
+    /// Deletes a deck and every card in it.
+    func delete(_ deck: Deck) async throws {
+        guard let uid, let deckId = deck.id else { return }
+        let user = userRef(uid)
+        let batch = db.batch()
+        for card in cards where card.deckId == deckId {
+            if let id = card.id {
+                batch.deleteDocument(user.collection("cards").document(id))
+            }
+        }
+        batch.deleteDocument(user.collection("decks").document(deckId))
+        try await batch.commit()
+    }
+}
