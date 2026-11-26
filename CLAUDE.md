@@ -32,6 +32,7 @@ SnapStudy/
   App/SnapStudyApp.swift          App entry, Firebase setup, RootView (login gate, starts listeners)
   Models/Models.swift             Deck, Card (with spaced-repetition fields), DraftCard, GeneratedDeck
   Services/Scheduler.swift        Rating enum and the SM-2 scheduler (pure function, no Firebase)
+  Services/ReviewStats.swift      Reviews per day for the Stats chart (pure function, no Firebase)
   Services/TextRecognizer.swift   Vision OCR over page images, plus image prep helper
   Services/CardGenerator.swift    Prompt, JSON schema and Gemini call that returns a GeneratedDeck
   Services/AuthService.swift      Email/password auth state
@@ -40,10 +41,12 @@ SnapStudy/
   Views/DeckListView.swift        Home screen with due banner and deck list, plus ReviewSession
   Views/NewDeckView.swift         Scan or pick pages, OCR, generate, edit drafts, save
   Views/DeckDetailView.swift      Stage stats, study button, card list, delete deck
+  Views/StatsView.swift           Swift Charts: cards by stage and reviews per day
   Views/ReviewView.swift          Flip-card review with Again/Hard/Good/Easy and FlashcardView
   Views/DocumentScannerView.swift VisionKit wrapper
 SnapStudyTests/
   SchedulerTests.swift
+  ReviewStatsTests.swift
 ```
 
 ## Data model
@@ -53,6 +56,7 @@ Firestore layout:
 ```
 users/{uid}/decks/{deckId}   title, createdAt, sourcePageCount
 users/{uid}/cards/{cardId}   deckId, front, back, ease, interval, reps, lapses, dueDate, lastReviewed
+users/{uid}/reviews/{reviewId} cardId, deckId, rating, date (one per rating, for the Stats chart)
 ```
 
 Cards are stored flat under the user (not nested under decks) so "due today across all decks" stays a simple query. DeckStore keeps everything in memory with real-time snapshot listeners and filters locally. Data per user is small, so this is fine.
@@ -115,7 +119,7 @@ The starter code for week 1 and most of week 2 was written outside Xcode and has
 
 ### Week 3: polish
 - [ ] A daily local notification at a time I choose when cards are due (UserNotifications).
-- [ ] A Stats screen with a Swift Charts chart of cards by stage and reviews per day. Reviews per day needs a small review log (one document per review with cardId, rating and date).
+- [x] A Stats screen with a Swift Charts chart of cards by stage and reviews per day. Reviews per day needs a small review log (one document per review with cardId, rating and date).
 - [ ] Better empty, loading and error states everywhere. Make the generating step feel fast, for example by showing the page thumbnails while waiting.
 - [ ] Consistent visual style with an app icon, accent color and a launch screen.
 - [ ] Accessibility checks with Dynamic Type and VoiceOver labels on the flashcard and rating buttons.
