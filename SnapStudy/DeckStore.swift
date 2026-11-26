@@ -14,6 +14,7 @@ enum StoreError: LocalizedError {
 final class DeckStore {
     private(set) var decks: [Deck] = []
     private(set) var cards: [Card] = []
+    private(set) var reviews: [ReviewLog] = []
     var errorMessage: String?
 
     @ObservationIgnored private var listeners: [ListenerRegistration] = []
@@ -62,6 +63,23 @@ final class DeckStore {
                     }
                 }
         )
+
+        // Only the last 30 days are needed for the charts, so older history isn't downloaded.
+        let monthAgo = Calendar.current.date(byAdding: .day, value: -30, to: .now) ?? .now
+        listeners.append(
+            user.collection("reviews")
+                .whereField("date", isGreaterThan: monthAgo)
+                .addSnapshotListener { [weak self] snapshot, error in
+                    MainActor.assumeIsolated {
+                        guard let self else { return }
+                        if let error {
+                            self.errorMessage = error.localizedDescription
+                            return
+                        }
+                        self.reviews = snapshot?.documents.compactMap { try? $0.data(as: ReviewLog.self) } ?? []
+                    }
+                }
+        )
     }
 
     func stop() {
@@ -70,6 +88,7 @@ final class DeckStore {
         uid = nil
         decks = []
         cards = []
+        reviews = []
     }
 
     // MARK: - Queries
@@ -117,7 +136,20 @@ final class DeckStore {
             cards[index] = updated
         }
         save(updated)
+        logReview(rating, for: card)
         return updated
+    }
+
+    /// Saves one review log entry for the Stats chart.
+    private func logReview(_ rating: Rating, for card: Card) {
+        guard let uid, let cardId = card.id else { return }
+        let log = ReviewLog(id: nil, cardId: cardId, deckId: card.deckId, rating: rating.rawValue, date: .now)
+        do {
+            try userRef(uid).collection("reviews").addDocument(from: log)
+        } catch {
+            print("😡 ERROR: \(error.localizedDescription) saving review log for card \(cardId)")
+            errorMessage = error.localizedDescription
+        }
     }
 
     func save(_ card: Card) {

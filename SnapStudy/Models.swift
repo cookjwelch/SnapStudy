@@ -42,6 +42,16 @@ struct Card: Identifiable, Codable, Hashable {
     }
 }
 
+/// One tap of Again, Hard, Good or Easy. Powers the reviews-per-day chart.
+/// Stored at users/{uid}/reviews/{reviewId}
+struct ReviewLog: Identifiable, Codable, Hashable {
+    @DocumentID var id: String?
+    var cardId: String
+    var deckId: String
+    var rating: Int               // Rating raw value (0, 3, 4 or 5)
+    var date: Date
+}
+
 /// A card the AI generated that the user hasn't saved yet.
 /// `id` is local only, so it is left out of the JSON.
 struct DraftCard: Identifiable, Codable, Hashable {

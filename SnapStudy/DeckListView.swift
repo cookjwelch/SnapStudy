@@ -12,6 +12,7 @@ struct DeckListView: View {
     @Environment(DeckStore.self) private var store
     @Environment(AuthService.self) private var auth
     @State private var showNewDeck = false
+    @State private var showStats = false
     @State private var session: ReviewSession?
 
     var body: some View {
@@ -51,6 +52,11 @@ struct DeckListView: View {
                         Label("New Deck", systemImage: "plus")
                     }
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Stats", systemImage: "chart.bar") {
+                        showStats = true
+                    }
+                }
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
                         Button("Sign Out", role: .destructive) { auth.signOut() }
@@ -61,6 +67,9 @@ struct DeckListView: View {
             }
             .sheet(isPresented: $showNewDeck) {
                 NewDeckView()
+            }
+            .sheet(isPresented: $showStats) {
+                StatsView()
             }
             .fullScreenCover(item: $session) { session in
                 ReviewView(session: session)
