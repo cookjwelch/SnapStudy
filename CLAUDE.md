@@ -111,7 +111,7 @@ The starter code for week 1 and most of week 2 was written outside Xcode and has
 - [x] Sign up, sign in and sign out all work.
 - [x] Saving a deck writes the deck and its cards. They show up on the home screen in real time.
 - [x] A review session updates each card's schedule in Firestore, and due counts update right away.
-- [ ] Deleting cards and decks works. (Deleting a card works. Deleting a deck is not tested yet.)
+- [x] Deleting cards and decks works.
 
 ### Week 3: polish
 - [ ] A daily local notification at a time I choose when cards are due (UserNotifications).
