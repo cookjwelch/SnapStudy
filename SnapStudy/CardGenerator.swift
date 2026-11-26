@@ -24,6 +24,14 @@ enum CardGenerator {
     /// Check the Firebase AI Logic docs for the current recommended Flash model.
     static let modelName = "gemini-3.8-flash"
 
+    /// A smaller, faster model used for the retry, so one overloaded model
+    /// doesn't stop the app from making cards.
+    static let backupModelName = "gemini-3.5-flash-lite"
+
+    /// Seconds to wait for Gemini before giving up. The SDK default is 180,
+    /// which would leave the user staring at a spinner when Gemini is busy.
+    static let requestTimeout: TimeInterval = 30
+
     /// Keeps requests fast and cheap. Roughly 8 to 10 dense slides.
     static let maxInputCharacters = 15_000
 
@@ -42,14 +50,18 @@ enum CardGenerator {
         ]
     )
 
-    private static let model = FirebaseAI.firebaseAI(backend: .googleAI()).generativeModel(
-        modelName: modelName,
-        generationConfig: GenerationConfig(
-            temperature: 0.4,
-            responseMIMEType: "application/json",
-            responseSchema: schema
+    /// The first attempt uses the main model, the retry uses the backup.
+    private static let models = [modelName, backupModelName].map { name in
+        FirebaseAI.firebaseAI(backend: .googleAI()).generativeModel(
+            modelName: name,
+            generationConfig: GenerationConfig(
+                temperature: 0.4,
+                responseMIMEType: "application/json",
+                responseSchema: schema
+            ),
+            requestOptions: RequestOptions(timeout: requestTimeout)
         )
-    )
+    }
 
     static func generate(from text: String, maxCards: Int = 12) async throws -> GeneratedDeck {
         let source = String(text.prefix(maxInputCharacters))
@@ -74,9 +86,9 @@ enum CardGenerator {
         \(source)
         """
 
-        // One retry covers the occasional malformed or empty response.
+        // One retry covers a malformed response or an overloaded main model.
         var lastError: Error = GenerationError.badResponse
-        for _ in 0..<2 {
+        for (model, name) in zip(models, [modelName, backupModelName]) {
             do {
                 let response = try await model.generateContent(prompt)
                 guard let json = response.text, let data = json.data(using: .utf8) else {
@@ -90,7 +102,7 @@ enum CardGenerator {
                 guard !cards.isEmpty else { throw GenerationError.badResponse }
                 return GeneratedDeck(title: deck.title, cards: cards)
             } catch {
-                print("😡 ERROR: \(error) generating cards with \(modelName)")
+                print("😡 ERROR: \(error) generating cards with \(name)")
                 lastError = error
             }
         }
