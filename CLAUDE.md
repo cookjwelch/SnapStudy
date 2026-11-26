@@ -95,7 +95,7 @@ Do not simplify or replace these without asking me. The scheduler is one of the 
 - [x] Add "Privacy - Camera Usage Description" to the target's Info settings. Suggested text is "SnapStudy uses the camera to scan your class notes."
 - [x] Add SchedulerTests.swift to the test target.
 - [x] App Check: AI Logic setup enforces it. The app uses the App Check debug provider, and each Simulator or iPhone that runs the app needs its debug token registered under Security > App Check > Apps > Manage debug tokens. Deleting and reinstalling the app creates a new token.
-- [ ] Run on a real iPhone. The document scanner does not work in the Simulator, but photo import does.
+- [x] Run on a real iPhone. The document scanner does not work in the Simulator, but photo import does.
 
 ## Roadmap
 
@@ -103,7 +103,7 @@ The starter code for week 1 and most of week 2 was written outside Xcode and has
 
 ### Week 1: risky parts first
 - [x] Get the project compiling. Fix any errors from SDK version differences or Swift 6 concurrency checking without changing behavior.
-- [ ] Scan a page on device and confirm OCR text appears in the "Text the app read" section.
+- [x] Scan a page on device and confirm OCR text appears in the "Text the app read" section.
 - [x] Confirm Gemini returns cards that decode. If the model name in CardGenerator is wrong, check the Firebase AI Logic docs for the current Flash model.
 - [x] Run SchedulerTests and make sure they all pass.
 
