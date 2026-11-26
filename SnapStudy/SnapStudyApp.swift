@@ -36,6 +36,15 @@ struct SnapStudyApp: App {
 struct RootView: View {
     @Environment(AuthService.self) private var auth
     @Environment(DeckStore.self) private var store
+    @AppStorage(ReminderSettings.enabledKey) private var remindersOn = false
+    @AppStorage(ReminderSettings.minutesKey) private var reminderMinutes = ReminderSettings.defaultMinutes
+
+    /// Everything the reminders depend on. When any of it changes, they get rescheduled.
+    private struct ReminderInputs: Equatable {
+        let isOn: Bool
+        let minutes: Int
+        let dueDates: [Date]
+    }
 
     var body: some View {
         Group {
@@ -52,5 +61,24 @@ struct RootView: View {
                 store.stop()
             }
         }
+        // Runs once at launch and again whenever studying, saving a deck,
+        // signing out, or the reminder settings change the inputs.
+        .task(id: ReminderInputs(isOn: remindersOn, minutes: reminderMinutes, dueDates: store.cards.map(\.dueDate))) {
+            await updateReminders()
+        }
+    }
+
+    private func updateReminders() async {
+        // Signed out or reminders off: no notifications.
+        guard remindersOn, auth.uid != nil else {
+            ReminderService.clearAll()
+            return
+        }
+        guard await ReminderService.isAllowed() else { return }
+        let plan = ReminderPlanner.plan(
+            dueDates: store.cards.map(\.dueDate),
+            minutesAfterMidnight: reminderMinutes
+        )
+        await ReminderService.schedule(plan)
     }
 }
