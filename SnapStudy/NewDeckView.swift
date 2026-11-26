@@ -27,6 +27,7 @@ struct NewDeckView: View {
     @State private var title = ""
     @State private var drafts: [DraftCard] = []
     @State private var isSaving = false
+    @State private var photoError: String?
 
     var body: some View {
         NavigationStack {
@@ -35,9 +36,12 @@ struct NewDeckView: View {
                 case .collecting:
                     collectView
                 case .reading:
-                    ProgressView("Reading your pages…")
+                    WorkingView(
+                        message: pages.count == 1 ? "Reading 1 page…" : "Reading \(pages.count) pages…",
+                        pages: pages
+                    )
                 case .generating:
-                    ProgressView("Writing flashcards…")
+                    WorkingView(message: "Writing flashcards…", pages: pages)
                 case .reviewing:
                     reviewView
                 case .failed(let message):
@@ -52,8 +56,13 @@ struct NewDeckView: View {
                 }
                 if phase == .reviewing {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Save") { Task { await save() } }
-                            .disabled(drafts.isEmpty || title.isEmpty || isSaving)
+                        if isSaving {
+                            // Saving waits for the server, which can take a moment (or hang offline).
+                            ProgressView()
+                        } else {
+                            Button("Save") { Task { await save() } }
+                                .disabled(drafts.isEmpty || title.isEmpty)
+                        }
                     }
                 }
             }
@@ -116,6 +125,14 @@ struct NewDeckView: View {
                 }
                 Text(pages.count == 1 ? "1 page ready" : "\(pages.count) pages ready")
                     .foregroundStyle(.secondary)
+            }
+
+            if let photoError {
+                Text(photoError)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal)
             }
 
             VStack(spacing: 12) {
@@ -204,11 +221,26 @@ struct NewDeckView: View {
     // MARK: - Actions
 
     private func loadPhotos(_ items: [PhotosPickerItem]) async {
+        photoError = nil
+        var failed = 0
         for item in items {
-            if let data = try? await item.loadTransferable(type: Data.self),
-               let image = UIImage(data: data) {
+            do {
+                guard let data = try await item.loadTransferable(type: Data.self),
+                      let image = UIImage(data: data) else {
+                    print("😡 ERROR: Could not turn the selected photo into an image")
+                    failed += 1
+                    continue
+                }
                 pages.append(ScannedPage(image: image))
+            } catch {
+                print("😡 ERROR: \(error.localizedDescription) loading a selected photo")
+                failed += 1
             }
+        }
+        if failed > 0 {
+            photoError = failed == 1
+                ? "Couldn't load one of the photos. Try picking it again."
+                : "Couldn't load \(failed) of the photos. Try picking them again."
         }
         photoItems = []
     }
@@ -244,5 +276,44 @@ struct NewDeckView: View {
         } catch {
             phase = .failed(error.localizedDescription)
         }
+    }
+}
+
+/// Shown while reading pages and writing flashcards. Showing the user's own
+/// pages makes the wait feel shorter than a bare spinner.
+struct WorkingView: View {
+    let message: String
+    let pages: [ScannedPage]
+
+    var body: some View {
+        VStack(spacing: 24) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(pages) { page in
+                        Image(uiImage: page.image)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(height: 120)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 8)
+                                    .stroke(.secondary.opacity(0.4), lineWidth: 1)
+                            }
+                            .accessibilityHidden(true)
+                    }
+                }
+                .padding(.horizontal)
+            }
+            .frame(height: 120)
+
+            ProgressView()
+                .controlSize(.large)
+            Text(message)
+                .font(.headline)
+            Text("This usually takes about 10 seconds.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxHeight: .infinity)
     }
 }

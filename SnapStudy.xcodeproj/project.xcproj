@@ -20,7 +20,21 @@
     },
   ],
   "files": [
-    { "kind": "folder", "path": "SnapStudy", "target-membership": [ "SnapStudy" ] },
+    {
+      "kind": "folder",
+      "path": "SnapStudy",
+      "target-membership": [
+        "SnapStudy",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "SnapStudy",
+          "exclusions": [
+            "Info.plist",
+          ],
+        },
+      ],
+    },
     { "kind": "folder", "path": "SnapStudyTests", "target-membership": [ "SnapStudyTests" ] },
     { "kind": "group", "name": "Frameworks" },
     {
@@ -72,11 +86,11 @@
         "DEVELOPMENT_TEAM": "V32R29QY98",
         "ENABLE_PREVIEWS": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "SnapStudy/Info.plist",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.education",
         "INFOPLIST_KEY_NSCameraUsageDescription": "SnapStudy uses the camera to scan your class notes.",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
-        "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
         "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad": "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",
         "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone": "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",
         "LD_RUNPATH_SEARCH_PATHS": [

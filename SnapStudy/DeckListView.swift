@@ -26,7 +26,13 @@ struct DeckListView: View {
                 }
 
                 Section("Decks") {
-                    if store.decks.isEmpty {
+                    if !store.hasLoadedDecks {
+                        HStack(spacing: 12) {
+                            ProgressView()
+                            Text("Loading your decks…")
+                                .foregroundStyle(.secondary)
+                        }
+                    } else if store.decks.isEmpty {
                         Text("No decks yet. Tap + to scan your first page.")
                             .foregroundStyle(.secondary)
                     }
@@ -79,6 +85,21 @@ struct DeckListView: View {
             .fullScreenCover(item: $session) { session in
                 ReviewView(session: session)
             }
+            // DeckStore saves Firestore errors here; this is where the user sees them.
+            .alert("Something went wrong", isPresented: showStoreError) {
+                Button("OK") {}
+            } message: {
+                Text(store.errorMessage ?? "")
+            }
+        }
+    }
+
+    /// True while DeckStore has an error to show. Dismissing the alert clears it.
+    private var showStoreError: Binding<Bool> {
+        Binding {
+            store.errorMessage != nil
+        } set: { isShowing in
+            if !isShowing { store.errorMessage = nil }
         }
     }
 }

@@ -60,6 +60,10 @@ struct LoginView: View {
             .controlSize(.large)
             .disabled(!canSubmit)
 
+            if isWorking {
+                ProgressView("Please wait…")
+            }
+
             Spacer()
         }
         .padding(24)

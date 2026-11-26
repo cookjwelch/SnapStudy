@@ -15,6 +15,9 @@ final class DeckStore {
     private(set) var decks: [Deck] = []
     private(set) var cards: [Card] = []
     private(set) var reviews: [ReviewLog] = []
+    /// False until Firestore sends the first list of decks, so the home screen
+    /// can show "Loading" instead of flashing "No decks yet".
+    private(set) var hasLoadedDecks = false
     var errorMessage: String?
 
     @ObservationIgnored private var listeners: [ListenerRegistration] = []
@@ -41,6 +44,7 @@ final class DeckStore {
                 .addSnapshotListener { [weak self] snapshot, error in
                     MainActor.assumeIsolated {
                         guard let self else { return }
+                        self.hasLoadedDecks = true
                         if let error {
                             self.errorMessage = error.localizedDescription
                             return
@@ -89,6 +93,7 @@ final class DeckStore {
         decks = []
         cards = []
         reviews = []
+        hasLoadedDecks = false
     }
 
     // MARK: - Queries

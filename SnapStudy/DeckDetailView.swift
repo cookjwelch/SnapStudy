@@ -6,6 +6,8 @@ struct DeckDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var session: ReviewSession?
     @State private var confirmDelete = false
+    @State private var isDeleting = false
+    @State private var deleteError: String?
 
     var body: some View {
         let cards = store.cards(in: deck)
@@ -36,6 +38,10 @@ struct DeckDetailView: View {
             }
 
             Section("Cards") {
+                if cards.isEmpty {
+                    Text("No cards left in this deck.")
+                        .foregroundStyle(.secondary)
+                }
                 ForEach(cards) { card in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(card.front).font(.headline)
@@ -64,14 +70,45 @@ struct DeckDetailView: View {
         }
         .confirmationDialog("Delete \"\(deck.title)\" and all its cards?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
-                Task {
-                    try? await store.delete(deck)
-                    dismiss()
-                }
+                Task { await deleteDeck() }
             }
         }
         .fullScreenCover(item: $session) { session in
             ReviewView(session: session)
+        }
+        .disabled(isDeleting)
+        .overlay {
+            if isDeleting {
+                ProgressView("Deleting…")
+                    .padding()
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+            }
+        }
+        .alert("Couldn't delete the deck", isPresented: showDeleteError) {
+            Button("OK") {}
+        } message: {
+            Text(deleteError ?? "")
+        }
+    }
+
+    /// Closes the screen only if the delete really worked.
+    private func deleteDeck() async {
+        isDeleting = true
+        defer { isDeleting = false }
+        do {
+            try await store.delete(deck)
+            dismiss()
+        } catch {
+            print("😡 ERROR: \(error.localizedDescription) deleting deck \(deck.title)")
+            deleteError = error.localizedDescription
+        }
+    }
+
+    private var showDeleteError: Binding<Bool> {
+        Binding {
+            deleteError != nil
+        } set: { isShowing in
+            if !isShowing { deleteError = nil }
         }
     }
 
