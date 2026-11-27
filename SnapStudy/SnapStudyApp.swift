@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 import FirebaseCore
 import FirebaseAppCheck
 
@@ -118,6 +119,8 @@ struct RootView: View {
         .preferredColorScheme(appearance == .heightsAlwaysLight ? .light : nil)
         .onChange(of: themeChoice, initial: true) {
             SharedDefaults.mirrorTheme()
+            // The widget reads the choice from the App Group, so redraw it now.
+            WidgetCenter.shared.reloadAllTimelines()
         }
     }
 

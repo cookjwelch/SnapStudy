@@ -5,6 +5,7 @@ import Charts
 struct StatsView: View {
     @Environment(DeckStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.theme) private var theme
 
     var body: some View {
         let days = ReviewStats.reviewsPerDay(store.reviews)
@@ -14,16 +15,19 @@ struct StatsView: View {
                 Section("Cards by Stage") {
                     if store.cards.isEmpty {
                         Text("No cards yet. Make a deck to see your stages here.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(theme.textMuted)
                     } else {
                         StageChart(counts: Card.Stage.allCases.map { ($0, store.count($0)) })
                     }
                 }
+                .themedRow(.plain)
 
                 Section("Reviews, Last 7 Days") {
                     ReviewsChart(days: days)
                 }
+                .themedRow(.plain)
             }
+            .themedListBackground()
             .navigationTitle("Stats")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -41,6 +45,7 @@ struct StageChart: View {
     /// Grows with Dynamic Type so the axis labels have room at large text sizes.
     @ScaledMetric(relativeTo: .body) private var chartHeight: CGFloat = 180
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.theme) private var theme
 
     var body: some View {
         // At the largest text sizes the stage names don't fit under vertical bars,
@@ -61,24 +66,32 @@ struct StageChart: View {
             // Stage names only (no grid lines through them) when the bars are sideways.
             if horizontal {
                 AxisMarks { AxisValueLabel() }
+            } else if !theme.isClassic {
+                AxisMarks { _ in
+                    AxisGridLine().foregroundStyle(theme.accent.opacity(0.3))
+                    AxisValueLabel()
+                }
             }
         }
         .frame(height: chartHeight)
         .padding(.vertical, 8)
+        // Rebuilt when the bars turn sideways, so changing the text size with this
+        // screen open doesn't leave the chart with a stale layout (it crashed Charts).
+        .id(horizontal)
     }
 
     /// Color, VoiceOver text and the count label shared by both bar directions.
     private func styled(_ bar: BarMark, item: (stage: Card.Stage, count: Int),
                         countPosition: AnnotationPosition) -> some ChartContent {
         bar
-            .foregroundStyle(item.stage.color)
+            .foregroundStyle(item.stage.color(theme))
             // VoiceOver reads each bar, e.g. "Learning, 2 cards".
             .accessibilityLabel(item.stage.rawValue)
             .accessibilityValue(item.count == 1 ? "1 card" : "\(item.count) cards")
             .annotation(position: countPosition) {
                 Text("\(item.count)")
                     .font(.caption.bold())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.textSecondary)
             }
     }
 }
@@ -88,27 +101,39 @@ struct ReviewsChart: View {
     let days: [DayCount]
     @ScaledMetric(relativeTo: .body) private var chartHeight: CGFloat = 180
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.theme) private var theme
 
     private var total: Int { days.map(\.count).reduce(0, +) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(total == 1 ? "1 review this week" : "\(total) reviews this week")
-                .font(.headline)
+                .font(theme.display(18, relativeTo: .headline, classic: .headline))
+                .foregroundStyle(theme.textPrimary)
 
             if total == 0 {
                 Text("No reviews yet. Study some cards to see your progress here.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.textMuted)
             } else {
                 Chart(days) { day in
                     BarMark(
                         x: .value("Day", day.day, unit: .day),
                         y: .value("Reviews", day.count)
                     )
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(theme.primary)
                     // VoiceOver reads each bar, e.g. "Monday, 3 reviews".
                     .accessibilityLabel(day.day.formatted(.dateTime.weekday(.wide)))
                     .accessibilityValue(day.count == 1 ? "1 review" : "\(day.count) reviews")
+                }
+                .chartYAxis {
+                    if !theme.isClassic {
+                        AxisMarks { _ in
+                            AxisGridLine().foregroundStyle(theme.accent.opacity(0.3))
+                            AxisValueLabel()
+                        }
+                    } else {
+                        AxisMarks()
+                    }
                 }
                 .chartXAxis {
                     AxisMarks(values: .stride(by: .day)) { _ in
@@ -120,6 +145,7 @@ struct ReviewsChart: View {
                     }
                 }
                 .frame(height: chartHeight)
+                .id(dynamicTypeSize.isAccessibilitySize)
             }
         }
         .padding(.vertical, 8)
@@ -127,11 +153,15 @@ struct ReviewsChart: View {
 }
 
 extension Card.Stage {
-    var color: Color {
-        switch self {
-        case .new: .blue
-        case .learning: .orange
-        case .mastered: .green
+    /// Classic keeps blue, orange and green. Heights uses its mastery colors.
+    func color(_ theme: Theme) -> Color {
+        if theme.isClassic {
+            switch self {
+            case .new: return .blue
+            case .learning: return .orange
+            case .mastered: return .green
+            }
         }
+        return theme.color(for: self)
     }
 }

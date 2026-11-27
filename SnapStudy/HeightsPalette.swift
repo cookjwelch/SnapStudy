@@ -59,7 +59,8 @@ nonisolated struct HeightsPalette: Equatable {
         good: Pair(background: 0x2F5D3A, foreground: 0xFFFFFF),
         easy: Pair(background: 0xD9C59A, foreground: 0x2A1A17),
         highlight: Pair(background: 0xE6D3A8, foreground: 0x8A100B),
-        masteryWeak: 0x8A100B, masteryMid: 0xC9A85F, masteryStrong: 0x3E7A4C, masteryNew: 0xBDB3A3,
+        // Brighter red than light mode, because 8A100B nearly disappears on the dark page.
+        masteryWeak: 0xC23A2F, masteryMid: 0xC9A85F, masteryStrong: 0x3E7A4C, masteryNew: 0xBDB3A3,
         textAccent: 0xD9C59A)
 
     /// Every place text sits on a color, for the 4.5:1 contrast check.

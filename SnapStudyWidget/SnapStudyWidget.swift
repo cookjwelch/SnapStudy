@@ -8,6 +8,8 @@ struct StudyEntry: TimelineEntry {
     let snapshot: StudySnapshot?
     /// The Labs flag. When it is off, every size shows the plain due count.
     var interactive = false
+    /// The Appearance choice the app mirrored into the App Group.
+    var choice = ThemeChoice.classic
 
     /// No snapshot yet, or one older than a day, means the app should be opened.
     var needsRefresh: Bool {
@@ -55,7 +57,76 @@ struct StudyProvider: TimelineProvider {
 
     private func currentEntry() -> StudyEntry {
         StudyEntry(date: .now, snapshot: StudySnapshot.load(from: AppGroup.snapshotFile),
-                   interactive: AppGroup.siriAndWidgetsEnabled)
+                   interactive: AppGroup.siriAndWidgetsEnabled,
+                   choice: ThemeChoice(stored: AppGroup.defaults?.string(forKey: ThemeChoice.storageKey)))
+    }
+}
+
+/// The colors a widget size draws with. Classic keeps the system styles exactly as
+/// they were; Heights uses the palette that the app's Appearance setting picked.
+struct WidgetLook {
+    let palette: HeightsPalette?
+    /// True when the widget sits on the maroon background (the small size).
+    let onHeader: Bool
+
+    init(choice: ThemeChoice, isDark: Bool, family: WidgetFamily) {
+        switch choice.variant(isDark: isDark) {
+        case .classic: palette = nil
+        case .heightsLight: palette = .light
+        case .heightsNight: palette = .night
+        }
+        onHeader = family == .systemSmall
+    }
+
+    var isHeights: Bool { palette != nil }
+
+    /// Main text.
+    var text: AnyShapeStyle {
+        guard let palette else { return AnyShapeStyle(.primary) }
+        return AnyShapeStyle(Color(hex: onHeader ? palette.textOnHeader : palette.textPrimary))
+    }
+
+    var secondary: AnyShapeStyle {
+        guard let palette else { return AnyShapeStyle(.secondary) }
+        return AnyShapeStyle(Color(hex: onHeader ? palette.accentOnPrimary : palette.textMuted))
+    }
+
+    /// Icons and small labels. Gold on maroon, maroon (or gold at night) on ivory.
+    var accent: AnyShapeStyle {
+        guard let palette else { return AnyShapeStyle(.tint) }
+        return AnyShapeStyle(Color(hex: onHeader ? palette.accentOnPrimary : palette.textAccent))
+    }
+
+    /// The big count on the small widget.
+    var number: AnyShapeStyle {
+        guard let palette else { return AnyShapeStyle(.primary) }
+        return AnyShapeStyle(Color(hex: palette.accentOnPrimary))
+    }
+
+    var font: Font.Design { isHeights ? .serif : .rounded }
+
+    /// What sits behind the widget.
+    @ViewBuilder var background: some View {
+        if let palette {
+            ZStack(alignment: .top) {
+                Color(hex: onHeader ? palette.headerBackground : palette.background)
+                if !onHeader {
+                    Rectangle().fill(Color(hex: palette.accent)).frame(height: 5)
+                }
+            }
+        } else {
+            Rectangle().fill(.fill.tertiary)
+        }
+    }
+}
+
+extension Color {
+    /// A color from a hex number like 0x8A100B.
+    init(hex: UInt32) {
+        self.init(.sRGB,
+                  red: Double((hex >> 16) & 0xFF) / 255,
+                  green: Double((hex >> 8) & 0xFF) / 255,
+                  blue: Double(hex & 0xFF) / 255)
     }
 }
 
@@ -63,19 +134,38 @@ struct StudyProvider: TimelineProvider {
 struct StudyWidgetView: View {
     let entry: StudyEntry
     @Environment(\.widgetFamily) private var family
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let look = WidgetLook(choice: entry.choice, isDark: colorScheme == .dark, family: family)
+        content(look)
+            // No animation between states. By default a widget blurs and fades
+            // its text when the content changes, and that animation can stall
+            // on screen and leave the old card showing. Instant is always right.
+            .contentTransition(.identity)
+            // The lock screen widget stays system-styled in every theme.
+            .containerBackground(for: .widget) {
+                if family == .accessoryRectangular {
+                    Rectangle().fill(.fill.tertiary)
+                } else {
+                    look.background
+                }
+            }
+    }
+
+    @ViewBuilder
+    private func content(_ look: WidgetLook) -> some View {
         switch family {
         case .accessoryRectangular:
             LockScreenView(entry: entry)
         case .systemMedium, .systemLarge:
             if let card = entry.topCard, let snapshot = entry.snapshot {
-                CardWidgetView(card: card, snapshot: snapshot, isLarge: family == .systemLarge)
+                CardWidgetView(card: card, snapshot: snapshot, isLarge: family == .systemLarge, look: look)
             } else {
-                DueCountView(entry: entry)
+                DueCountView(entry: entry, look: look)
             }
         default:
-            DueCountView(entry: entry)
+            DueCountView(entry: entry, look: look)
         }
     }
 }
@@ -84,29 +174,32 @@ struct StudyWidgetView: View {
 /// how many cards are due right now.
 struct DueCountView: View {
     let entry: StudyEntry
+    let look: WidgetLook
 
     var body: some View {
         if entry.needsRefresh {
-            WidgetMessage(text: "Open SnapStudy to refresh", systemImage: "arrow.clockwise")
+            WidgetMessage(text: "Open SnapStudy to refresh", systemImage: "arrow.clockwise", look: look)
         } else if let snapshot = entry.snapshot, snapshot.dueCount > 0 {
             VStack(alignment: .leading, spacing: 4) {
                 Image(systemName: "rectangle.stack")
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(look.accent)
                 Spacer(minLength: 0)
                 Text("\(snapshot.dueCount)")
-                    .font(.system(.largeTitle, design: .rounded).bold())
+                    .font(.system(.largeTitle, design: look.font).bold())
+                    .foregroundStyle(look.isHeights ? look.number : look.text)
                 Text(snapshot.dueCount == 1 ? "card due" : "cards due")
                     .font(.headline)
+                    .foregroundStyle(look.text)
                 if let deck = entry.busiestDeck {
                     Text("\(deck.dueCount) in \(deck.title)")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(look.secondary)
                         .lineLimit(2)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         } else {
-            WidgetMessage(text: "All caught up", systemImage: "checkmark.circle.fill")
+            WidgetMessage(text: "All caught up", systemImage: "checkmark.circle.fill", look: look)
         }
     }
 }
@@ -116,6 +209,7 @@ struct CardWidgetView: View {
     let card: WidgetCard
     let snapshot: StudySnapshot
     let isLarge: Bool
+    let look: WidgetLook
 
     private var isRevealed: Bool { snapshot.revealedCardId == card.id }
 
@@ -123,25 +217,28 @@ struct CardWidgetView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(isRevealed ? "Answer" : "Question")
                 .font(.caption.bold())
-                .foregroundStyle(.tint)
+                .foregroundStyle(look.accent)
             // Answers run longer than questions, so they get a slightly smaller font.
             // No custom transition: widgets redraw as still snapshots, and WidgetKit's
             // own fade keeps the label, text and buttons in step.
             Text(isRevealed ? card.back : card.front)
                 .font(isLarge ? .title3 : (isRevealed ? .subheadline : .headline))
+                .fontDesign(look.isHeights && !isRevealed ? .serif : nil)
+                .foregroundStyle(look.text)
                 .lineLimit(isLarge ? 8 : 3)
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 0)
             if isRevealed {
-                RatingButtons(cardId: card.id, isLarge: isLarge)
+                RatingButtons(cardId: card.id, isLarge: isLarge, look: look)
                     .transition(.identity)
             } else {
                 Button(intent: RevealAnswerIntent(cardId: card.id)) {
                     Label("Show answer", systemImage: "eye")
                         .frame(maxWidth: .infinity)
+                        .modifier(HeightsFill(look: look))
                 }
-                .tint(.accentColor)
+                .modifier(RevealButtonStyle(look: look))
                 .transition(.identity)
             }
             HStack(spacing: 4) {
@@ -150,7 +247,39 @@ struct CardWidgetView: View {
                     .lineLimit(1)
             }
             .font(.caption2)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(look.secondary)
+        }
+    }
+}
+
+/// Classic keeps the tinted system button; Heights draws a solid maroon one.
+private struct RevealButtonStyle: ViewModifier {
+    let look: WidgetLook
+
+    func body(content: Content) -> some View {
+        if look.isHeights {
+            content.buttonStyle(.plain)
+        } else {
+            content.tint(.accentColor)
+        }
+    }
+}
+
+/// A solid rounded fill for the Heights buttons. Does nothing in Classic.
+private struct HeightsFill: ViewModifier {
+    let look: WidgetLook
+    var fill: UInt32?
+    var foreground: UInt32?
+
+    func body(content: Content) -> some View {
+        if let palette = look.palette {
+            content
+                .font(.subheadline.bold())
+                .padding(.vertical, 8)
+                .foregroundStyle(Color(hex: foreground ?? palette.textOnHeader))
+                .background(Color(hex: fill ?? palette.primary), in: .rect(cornerRadius: 12))
+        } else {
+            content
         }
     }
 }
@@ -159,12 +288,23 @@ struct CardWidgetView: View {
 struct RatingButtons: View {
     let cardId: String
     let isLarge: Bool
+    let look: WidgetLook
 
     /// Rating raw values: 0 Again, 3 Hard, 4 Good, 5 Easy.
     private var choices: [(title: String, rating: Int, color: Color)] {
         isLarge
             ? [("Again", 0, .red), ("Hard", 3, .orange), ("Good", 4, .green), ("Easy", 5, .blue)]
             : [("Again", 0, .red), ("Got it", 4, .green)]
+    }
+
+    /// The Heights rating colors for a rating raw value.
+    private func pair(_ rating: Int, _ palette: HeightsPalette) -> HeightsPalette.Pair {
+        switch rating {
+        case 0: palette.again
+        case 3: palette.hard
+        case 5: palette.easy
+        default: palette.good
+        }
     }
 
     var body: some View {
@@ -174,9 +314,25 @@ struct RatingButtons: View {
                     Text(choice.title)
                         .font(.subheadline.bold())
                         .frame(maxWidth: .infinity)
+                        .modifier(HeightsFill(look: look,
+                                              fill: look.palette.map { pair(choice.rating, $0).background },
+                                              foreground: look.palette.map { pair(choice.rating, $0).foreground }))
                 }
-                .tint(choice.color)
+                .modifier(RatingStyle(look: look, color: choice.color))
             }
+        }
+    }
+}
+
+private struct RatingStyle: ViewModifier {
+    let look: WidgetLook
+    let color: Color
+
+    func body(content: Content) -> some View {
+        if look.isHeights {
+            content.buttonStyle(.plain)
+        } else {
+            content.tint(color)
         }
     }
 }
@@ -210,14 +366,16 @@ struct LockScreenView: View {
 struct WidgetMessage: View {
     let text: String
     let systemImage: String
+    let look: WidgetLook
 
     var body: some View {
         VStack(spacing: 8) {
             Image(systemName: systemImage)
                 .font(.title)
-                .foregroundStyle(.tint)
+                .foregroundStyle(look.accent)
             Text(text)
                 .font(.headline)
+                .foregroundStyle(look.text)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -230,11 +388,6 @@ struct SnapStudyWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: StudyProvider()) { entry in
             StudyWidgetView(entry: entry)
-                // No animation between states. By default a widget blurs and fades
-                // its text when the content changes, and that animation can stall
-                // on screen and leave the old card showing. Instant is always right.
-                .contentTransition(.identity)
-                .containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName("Cards Due")
         .description("See what's due. With Siri and Widgets on in Labs, answer cards right here.")
@@ -268,4 +421,17 @@ struct SnapStudyWidget: Widget {
     SnapStudyWidget()
 } timeline: {
     StudyEntry.sample
+}
+
+#Preview("Small Heights", as: .systemSmall) {
+    SnapStudyWidget()
+} timeline: {
+    StudyEntry(date: .now, snapshot: StudyEntry.sample.snapshot, interactive: true, choice: .heights)
+}
+
+#Preview("Medium Heights", as: .systemMedium) {
+    SnapStudyWidget()
+} timeline: {
+    StudyEntry(date: .now, snapshot: StudyEntry.sample.snapshot, interactive: true, choice: .heights)
+    StudyEntry(date: .now, snapshot: StudyEntry.sample.snapshot?.revealing("sample"), interactive: true, choice: .heights)
 }

@@ -3,6 +3,7 @@ import SwiftUI
 /// Slides up when a concept is tapped: what it is, how well it is known,
 /// what it connects to, its cards, and buttons to study it.
 struct ConceptDetailSheet: View {
+    @Environment(\.theme) private var theme
     let concept: ConceptNode
     let map: ConceptMap
     let cardsById: [String: Card]
@@ -26,6 +27,7 @@ struct ConceptDetailSheet: View {
                     header
                     studyButtons
                 }
+                .themedRow(.plain)
 
                 let neighbors = ConceptMapQueries.neighbors(of: concept.id, in: map)
                 if !neighbors.isEmpty {
@@ -42,14 +44,16 @@ struct ConceptDetailSheet: View {
                             Text(card.front)
                             Text(card.isDue ? "Due now" : "Due \(card.dueDate.formatted(.relative(presentation: .named)))")
                                 .font(.caption)
-                                .foregroundStyle(card.isDue ? .orange : .secondary)
+                                .foregroundStyle(card.isDue ? theme.dueText : theme.textMuted)
                         }
                         .accessibilityElement(children: .combine)
                     }
                 }
+                .themedRow(.plain)
             }
             .listSectionSpacing(.compact)
             .contentMargins(.top, 4, for: .scrollContent)
+            .themedListBackground()
             .navigationTitle(concept.name)
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -140,7 +144,7 @@ struct ConceptDetailSheet: View {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                 : AnyLayout(HStackLayout(spacing: 10))) {
                 Circle()
-                    .fill(level.color)
+                    .fill(level.color(theme))
                     .frame(width: 10, height: 10)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
@@ -178,6 +182,7 @@ struct ConceptDetailSheet: View {
 
 /// A ring that fills with the concept's mastery and uses its map color.
 struct MasteryRing: View {
+    @Environment(\.theme) private var theme
     let mastery: Double?
     @ScaledMetric(relativeTo: .body) private var size: CGFloat = 56
 
@@ -187,7 +192,7 @@ struct MasteryRing: View {
             Circle().stroke(Color.gray.opacity(0.2), lineWidth: 6)
             Circle()
                 .trim(from: 0, to: mastery ?? 0)
-                .stroke(level.color, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                .stroke(level.color(theme), style: StrokeStyle(lineWidth: 6, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Text(mastery.map { "\(Int(($0 * 100).rounded()))%" } ?? "New")
                 .font(.caption.bold())

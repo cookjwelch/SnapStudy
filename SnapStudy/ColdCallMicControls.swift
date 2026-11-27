@@ -3,6 +3,7 @@ import SwiftUI
 /// A row of bars that grows with the microphone level, so the audience can see the app hearing you.
 struct LevelMeter: View {
     let level: Double
+    @Environment(\.theme) private var theme
     private let barCount = 12
 
     var body: some View {
@@ -10,7 +11,7 @@ struct LevelMeter: View {
             ForEach(0..<barCount, id: \.self) { index in
                 let lit = Double(index) / Double(barCount) < level
                 Capsule()
-                    .fill(lit ? Color.accentColor : Color.secondary.opacity(0.25))
+                    .fill(lit ? theme.accent : Color.secondary.opacity(0.25))
                     .frame(width: 6, height: 8 + CGFloat(index) * 2)
             }
         }
@@ -27,6 +28,7 @@ struct ListenButton: View {
     let isListening: Bool
     let start: () -> Void
     let finish: () -> Void
+    @Environment(\.theme) private var theme
 
     var body: some View {
         if holdToTalk {
@@ -35,7 +37,7 @@ struct ListenButton: View {
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding()
-                .background(isListening ? Color.red : Color.accentColor, in: .capsule)
+                .background(isListening ? theme.again.background : theme.primary, in: .capsule)
                 .onLongPressGesture(minimumDuration: 0, maximumDistance: 200) {
                 } onPressingChanged: { pressing in
                     pressing ? start() : finish()
@@ -45,17 +47,34 @@ struct ListenButton: View {
                 .accessibilityLabel(isListening ? "I'm done" : "Answer out loud")
                 .accessibilityAction { isListening ? finish() : start() }
         } else {
-            Button {
-                isListening ? finish() : start()
-            } label: {
-                Label(isListening ? "I'm done" : "Answer out loud",
-                      systemImage: isListening ? "checkmark" : "mic.fill")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
+            if theme.isClassic {
+                Button {
+                    isListening ? finish() : start()
+                } label: {
+                    micLabel
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .tint(isListening ? .red : .accentColor)
+            } else {
+                Button {
+                    isListening ? finish() : start()
+                } label: {
+                    micLabel
+                        .padding(.vertical, 14)
+                        .foregroundStyle(.white)
+                        .background(isListening ? theme.again.background : theme.primary,
+                                    in: .rect(cornerRadius: theme.buttonRadius))
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .tint(isListening ? .red : .accentColor)
         }
+    }
+
+    private var micLabel: some View {
+        Label(isListening ? "I'm done" : "Answer out loud",
+              systemImage: isListening ? "checkmark" : "mic.fill")
+            .font(.headline)
+            .frame(maxWidth: .infinity)
     }
 }

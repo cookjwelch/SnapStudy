@@ -145,6 +145,7 @@ struct ThemedGoldButtonStyle: ButtonStyle {
 enum ThemedRowStyle {
     case card       // a white card on the ivory page
     case clear      // no background, for rows that draw their own cards
+    case plain      // a white row on the ivory page, for Forms with normal grouped rows
 }
 
 /// Picks the system style under Classic and the themed style under Heights,
@@ -241,6 +242,8 @@ private struct RowBackgroundModifier: ViewModifier {
                 content
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
+            case .plain:
+                content.listRowBackground(theme.surface)
             }
         }
     }
@@ -287,7 +290,44 @@ private struct PageThumbnailModifier: ViewModifier {
     }
 }
 
+/// Heights: the ivory page behind a whole screen. Classic leaves the screen alone.
+private struct PageModifier: ViewModifier {
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        if theme.isClassic {
+            content
+        } else {
+            content.background(theme.background.ignoresSafeArea())
+        }
+    }
+}
+
+/// Heights: a maroon navigation bar with white text, like the review header band.
+private struct NavBarModifier: ViewModifier {
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        if theme.isClassic {
+            content
+        } else {
+            content
+                .toolbarBackground(theme.headerBackground, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
+                .toolbarColorScheme(.dark, for: .navigationBar)
+        }
+    }
+}
+
 extension View {
+    func themedNavigationBar() -> some View {
+        modifier(NavBarModifier())
+    }
+
+    func themedPage() -> some View {
+        modifier(PageModifier())
+    }
+
     func pageThumbnail(classicRadius: CGFloat) -> some View {
         modifier(PageThumbnailModifier(classicRadius: classicRadius))
     }

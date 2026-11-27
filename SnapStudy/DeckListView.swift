@@ -21,6 +21,7 @@ struct DeckListView: View {
     @State private var session: ReviewSession?
     @AppStorage(LabsKey.conceptMap) private var conceptMapEnabled = false
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Which look the navigation bar was built for. See the note on `.id` below.
     @State private var barBuiltForClassic = true
 
@@ -31,6 +32,14 @@ struct DeckListView: View {
                 if theme.isClassic {
                     Section {
                         DueBanner(count: store.dueCards().count, onStart: startReview)
+                    }
+                } else if dynamicTypeSize.isAccessibilitySize {
+                    // At the largest text sizes the band would fill the screen, so it
+                    // scrolls with the list instead of staying pinned on top.
+                    Section {
+                        HeightsDueBand(count: store.dueCards().count, onStart: startReview)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
                     }
                 }
 
@@ -60,7 +69,8 @@ struct DeckListView: View {
                 }
             }
             .themedListBackground()
-            .modifier(HeightsHomeBand(count: store.dueCards().count, onStart: startReview))
+            .modifier(HeightsHomeBand(count: store.dueCards().count, onStart: startReview,
+                                      pinned: !dynamicTypeSize.isAccessibilitySize))
             .navigationTitle("SnapStudy")
             .navigationDestination(for: Deck.self) { deck in
                 DeckDetailView(deck: deck)
@@ -231,6 +241,8 @@ struct DeckRow: View {
 struct HeightsHomeBand: ViewModifier {
     let count: Int
     let onStart: () -> Void
+    /// False at the largest text sizes, where the band scrolls inside the list.
+    var pinned = true
     @Environment(\.theme) private var theme
 
     func body(content: Content) -> some View {
@@ -239,7 +251,9 @@ struct HeightsHomeBand: ViewModifier {
         } else {
             content
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    HeightsDueBand(count: count, onStart: onStart)
+                    if pinned {
+                        HeightsDueBand(count: count, onStart: onStart)
+                    }
                 }
                 // The navigation bar turns maroon too, so the band reads as one piece.
                 // A small inline title, because the large one was hidden behind the band.

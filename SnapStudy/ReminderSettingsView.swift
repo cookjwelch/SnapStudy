@@ -13,6 +13,7 @@ struct ReminderSettingsView: View {
     @AppStorage(ReminderSettings.enabledKey) private var isEnabled = false
     @AppStorage(ReminderSettings.minutesKey) private var minutes = ReminderSettings.defaultMinutes
     @State private var permissionDenied = false
+    @Environment(\.theme) private var theme
 
     var body: some View {
         NavigationStack {
@@ -25,14 +26,17 @@ struct ReminderSettingsView: View {
                 } footer: {
                     Text("You'll get a reminder only on days when cards are due.")
                 }
+                .themedRow(.plain)
 
                 if permissionDenied {
                     Section {
                         Text("Notifications are off for SnapStudy. Turn them on in Settings.")
-                            .foregroundStyle(.red)
+                            .foregroundStyle(theme.error)
                     }
+                    .themedRow(.plain)
                 }
             }
+            .themedListBackground()
             .navigationTitle("Reminders")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

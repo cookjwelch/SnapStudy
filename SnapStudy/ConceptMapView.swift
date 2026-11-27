@@ -5,6 +5,7 @@ import SwiftUI
 struct ConceptMapView: View {
     @Environment(DeckStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.theme) private var theme
     @AppStorage(LabsKey.conceptMap) private var conceptMapEnabled = false
 
     enum Phase: Equatable {
@@ -27,6 +28,7 @@ struct ConceptMapView: View {
     var body: some View {
         NavigationStack {
             content
+                .themedPage()
                 .navigationTitle("Concept Map")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -148,7 +150,7 @@ struct ConceptMapView: View {
     private var staleBanner: some View {
         HStack(spacing: 12) {
             Image(systemName: "sparkles")
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(theme.accent)
                 .accessibilityHidden(true)
             Text("You've added new cards since this map was built.")
                 .font(.footnote)
@@ -158,7 +160,7 @@ struct ConceptMapView: View {
         }
         .padding(.horizontal)
         .padding(.vertical, 10)
-        .background(Color.accentColor.opacity(0.1))
+        .background(theme.accent.opacity(0.12))
     }
 
     /// The sheet is open while a concept is selected; closing it clears the selection.

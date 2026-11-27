@@ -71,11 +71,13 @@ struct SettingsView: View {
                 } footer: {
                     Text("Experimental features. When a feature is off, it is completely hidden.")
                 }
+                .themedRow(.plain)
 
                 #if DEBUG
                 DemoDataSection()
                 #endif
             }
+            .themedListBackground()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -119,6 +121,7 @@ struct AppearanceSection: View {
         } footer: {
             Text("Heights follows dark mode unless you pick always light.")
         }
+        .themedRow(.plain)
     }
 }
 

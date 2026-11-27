@@ -4,6 +4,7 @@ import SwiftUI
 /// pinch to zoom, drag the background to pan, double tap to reset, drag a dot
 /// to move and pin it, and tap a dot to highlight it and its neighbors.
 struct ConceptMapCanvas: View {
+    @Environment(\.theme) private var theme
     let map: ConceptMap
     let cardsById: [String: Card]
     @Binding var selectedId: String?
@@ -238,7 +239,7 @@ struct ConceptMapCanvas: View {
                 || (crossCourseOnly && !crossCourse)
             let dimmed = filteredOut || (highlighted != nil && !touchesSelection)
             if crossCourse {
-                canvas.stroke(path, with: .color(.accentColor.opacity(dimmed ? 0.1 : 0.8)),
+                canvas.stroke(path, with: .color(theme.accent.opacity(dimmed ? 0.1 : 0.8)),
                               style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
             } else {
                 canvas.stroke(path, with: .color(.gray.opacity(dimmed ? 0.06 : (touchesSelection ? 0.7 : 0.3))),
@@ -264,8 +265,8 @@ struct ConceptMapCanvas: View {
             let dot = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius,
                                              width: radius * 2, height: radius * 2))
             // Soft, Obsidian-like colors. The selected dot is drawn at full strength.
-            let strength: Double = concept.id == selectedId ? 1 : (isHighlighted ? Self.dotOpacity : 0.12)
-            canvas.fill(dot, with: .color(level.color.opacity(strength)))
+            let strength: Double = concept.id == selectedId ? 1 : (isHighlighted ? (theme.isClassic ? Self.dotOpacity : 0.9) : 0.12)
+            canvas.fill(dot, with: .color(level.color(theme).opacity(strength)))
             if concept.id == selectedId {
                 let ring = Path(ellipseIn: CGRect(x: center.x - radius - 3, y: center.y - radius - 3,
                                                   width: radius * 2 + 6, height: radius * 2 + 6))
@@ -296,7 +297,7 @@ struct ConceptMapCanvas: View {
             let resolved = canvas.resolve(
                 Text(Self.shortName(nodes[label.index].name))
                     .font(.caption2)
-                    .foregroundStyle(Color.primary.opacity(0.8))
+                    .foregroundStyle(theme.isClassic ? Color.primary.opacity(0.8) : theme.textPrimary)
             )
             let textSize = resolved.measure(in: CGSize(width: 200, height: 40))
             let origin = CGPoint(x: label.center.x - textSize.width / 2, y: label.center.y + label.radius + 2)
@@ -316,12 +317,13 @@ struct ConceptMapCanvas: View {
 }
 
 extension MasteryLevel {
-    var color: Color {
+    /// The map color for this level, from the current theme.
+    func color(_ theme: Theme) -> Color {
         switch self {
-        case .unstudied: Color(.systemGray3)
-        case .weak: .red
-        case .learning: .orange
-        case .strong: .green
+        case .unstudied: theme.masteryNew
+        case .weak: theme.masteryWeak
+        case .learning: theme.masteryMid
+        case .strong: theme.masteryStrong
         }
     }
 }

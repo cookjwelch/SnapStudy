@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Deck chips and the "Cross-course only" switch above the map.
 struct ConceptMapFilterBar: View {
+    @Environment(\.theme) private var theme
     let decks: [(id: String, title: String)]
     @Binding var deckFilter: Set<String>?
     @Binding var crossCourseOnly: Bool
@@ -34,8 +35,8 @@ struct ConceptMapFilterBar: View {
                 .font(.subheadline)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
-                .background(isOn ? Color.accentColor.opacity(0.2) : Color.gray.opacity(0.12), in: Capsule())
-                .foregroundStyle(isOn ? Color.accentColor : Color.primary)
+                .background(isOn ? theme.accent.opacity(0.25) : Color.gray.opacity(0.12), in: Capsule())
+                .foregroundStyle(isOn ? theme.textAccent : Color.primary)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -44,6 +45,7 @@ struct ConceptMapFilterBar: View {
 
 /// A small key to the colors and the dashed cross-course lines.
 struct ConceptMapLegend: View {
+    @Environment(\.theme) private var theme
     @State private var expanded = true
 
     var body: some View {
@@ -52,16 +54,16 @@ struct ConceptMapLegend: View {
         } label: {
             if expanded {
                 VStack(alignment: .leading, spacing: 4) {
-                    row(MasteryLevel.weak.color, "Weak")
-                    row(MasteryLevel.learning.color, "Learning")
-                    row(MasteryLevel.strong.color, "Strong")
-                    row(MasteryLevel.unstudied.color, "Not studied")
+                    row(MasteryLevel.weak.color(theme), "Weak")
+                    row(MasteryLevel.learning.color(theme), "Learning")
+                    row(MasteryLevel.strong.color(theme), "Strong")
+                    row(MasteryLevel.unstudied.color(theme), "Not studied")
                     HStack(spacing: 6) {
                         Path { path in
                             path.move(to: CGPoint(x: 0, y: 5))
                             path.addLine(to: CGPoint(x: 18, y: 5))
                         }
-                        .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                        .stroke(theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                         .frame(width: 18, height: 10)
                         Text("Links two courses")
                     }
@@ -74,7 +76,8 @@ struct ConceptMapLegend: View {
         .font(.caption2)
         .foregroundStyle(.secondary)
         .padding(8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        .background(theme.isClassic ? AnyShapeStyle(.regularMaterial) : AnyShapeStyle(theme.surface),
+                    in: RoundedRectangle(cornerRadius: 10))
         .accessibilityLabel(expanded
             ? "Key: red is weak, orange is learning, green is strong, gray is not studied. Dashed lines link two courses."
             : "Show key")
@@ -82,7 +85,7 @@ struct ConceptMapLegend: View {
 
     private func row(_ color: Color, _ text: String) -> some View {
         HStack(spacing: 6) {
-            Circle().fill(color.opacity(ConceptMapCanvas.dotOpacity)).frame(width: 10, height: 10)
+            Circle().fill(color.opacity(theme.isClassic ? ConceptMapCanvas.dotOpacity : 0.9)).frame(width: 10, height: 10)
             Text(text)
         }
     }
@@ -91,6 +94,7 @@ struct ConceptMapLegend: View {
 /// The accessible list version of the map, weakest concepts first.
 /// It works fully with VoiceOver and is a fallback if the map misbehaves in a demo.
 struct ConceptListView: View {
+    @Environment(\.theme) private var theme
     let map: ConceptMap
     let cardsById: [String: Card]
     let deckTitles: [String: String]
@@ -114,7 +118,7 @@ struct ConceptListView: View {
             } label: {
                 rowLayout {
                     Circle()
-                        .fill(ConceptMastery.level(for: row.mastery).color)
+                        .fill(ConceptMastery.level(for: row.mastery).color(theme))
                         .frame(width: 12, height: 12)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {

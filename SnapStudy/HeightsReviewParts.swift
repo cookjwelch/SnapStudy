@@ -11,6 +11,17 @@ struct HeightsReviewHeader: View {
     let reviewed: Int
     let onClose: () -> Void
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var titleView: some View {
+        Text(title)
+            .font(theme.display(20, relativeTo: .headline, weight: .bold))
+            // Long practice titles wrap to more lines instead of being cut off.
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 4 : 2)
+            .minimumScaleFactor(0.85)
+            .multilineTextAlignment(.center)
+            .accessibilityAddTraits(.isHeader)
+    }
 
     var body: some View {
         VStack(spacing: 14) {
@@ -31,15 +42,14 @@ struct HeightsReviewHeader: View {
                 }
             }
             // The deck name sits centered over the row, clear of the button and the count.
+            // At the largest text sizes it gets its own line below the row instead.
             .overlay {
-                Text(title)
-                    .font(theme.display(20, relativeTo: .headline, weight: .bold))
-                    // Long practice titles wrap to a second line instead of being cut off.
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.85)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 64)
-                    .accessibilityAddTraits(.isHeader)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    titleView.padding(.horizontal, 64)
+                }
+            }
+            if dynamicTypeSize.isAccessibilitySize {
+                titleView
             }
             // Shown full when the session is done, so the band keeps its height.
             HeightsProgressBar(fraction: position.map { Double(reviewed) / Double(max($0.total, 1)) } ?? 1)

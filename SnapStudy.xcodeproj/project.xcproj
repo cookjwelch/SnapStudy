@@ -38,6 +38,7 @@
           "inclusions": [
             "StudySnapshot.swift",
             "ThemeChoice.swift",
+            "HeightsPalette.swift",
             "WidgetIntents.swift",
           ],
         },

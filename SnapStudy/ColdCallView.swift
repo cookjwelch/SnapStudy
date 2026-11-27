@@ -10,6 +10,7 @@ struct ColdCallSetupView: View {
 
     @Environment(DeckStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.theme) private var theme
     @AppStorage(LabsKey.coldCallLength) private var length = 8
     @AppStorage(LabsKey.coldCallTone) private var tone: ColdCallTone = .supportive
     @AppStorage(LabsKey.coldCallHoldToTalk) private var holdToTalk = false
@@ -39,13 +40,16 @@ struct ColdCallSetupView: View {
                 } footer: {
                     Text("Due cards come first, then the ones you know least.")
                 }
+                .themedRow(.plain)
                 Section {
                     Toggle("Hold to talk", isOn: $holdToTalk)
                     Toggle("Update my study schedule", isOn: $updatesSchedule)
                 } footer: {
                     Text("Hold to talk only listens while you hold the button, which works better in a noisy room. With the schedule off, the cold call is practice only and nothing is saved.")
                 }
+                .themedRow(.plain)
             }
+            .themedListBackground()
             .navigationTitle("Cold Call")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -64,7 +68,7 @@ struct ColdCallSetupView: View {
                 } label: {
                     Text("Start cold call").font(.headline).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .themedPrimaryButton()
                 .controlSize(.large)
                 .disabled(cards.isEmpty)
                 .padding()
@@ -87,6 +91,7 @@ struct ColdCallSetupView: View {
 struct ColdCallView: View {
     let session: ColdCallSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.theme) private var theme
     @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
 
     var body: some View {
@@ -98,14 +103,17 @@ struct ColdCallView: View {
                     ColdCallTurnView(session: session)
                 }
             }
+            .themedPage()
             .navigationTitle(session.title)
             .navigationBarTitleDisplayMode(.inline)
+            // Heights: the same maroon header band as the review screen.
+            .themedNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     if session.phase == .summary {
                         Button("Done") { dismiss() }
                     } else {
-                        Button("End", role: .destructive) { session.end() }
+                        Button("End", role: theme.isClassic ? .destructive : nil) { session.end() }
                     }
                 }
             }
@@ -125,6 +133,7 @@ struct ColdCallView: View {
 /// One card's exchange in progress.
 private struct ColdCallTurnView: View {
     let session: ColdCallSession
+    @Environment(\.theme) private var theme
 
     var body: some View {
         VStack(spacing: 20) {
@@ -138,13 +147,14 @@ private struct ColdCallTurnView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         Text(session.prompt)
-                            .font(.title2.weight(.semibold))
+                            .font(theme.display(24, relativeTo: .title2, classic: .title2.weight(.semibold)))
+                            .foregroundStyle(theme.textPrimary)
                             .accessibilityAddTraits(.isHeader)
                         ColdCallTurnStatus(session: session)
                         if let notice = session.notice {
                             Label(notice, systemImage: "info.circle")
                                 .font(.footnote)
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(theme.dueText)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -159,6 +169,7 @@ private struct ColdCallTurnView: View {
 /// The middle of the screen: live transcript, thinking, or the verdict and feedback.
 private struct ColdCallTurnStatus: View {
     let session: ColdCallSession
+    @Environment(\.theme) private var theme
 
     var body: some View {
         switch session.phase {
@@ -166,7 +177,7 @@ private struct ColdCallTurnStatus: View {
             LevelMeter(level: session.speech.level)
             Text(session.speech.liveTranscript.isEmpty ? "Listening..." : session.speech.liveTranscript)
                 .font(.title3)
-                .foregroundStyle(session.speech.liveTranscript.isEmpty ? .secondary : .primary)
+                .foregroundStyle(session.speech.liveTranscript.isEmpty ? theme.textMuted : theme.textPrimary)
         case .grading:
             ProgressView("Thinking...")
         case .feedback:
@@ -183,7 +194,7 @@ private struct ColdCallTurnStatus: View {
                 .font(.title3)
             if let card = session.turns.last?.card {
                 Text("Answer: \(card.back)")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.textMuted)
             }
         default:
             EmptyView()
@@ -195,6 +206,7 @@ private struct ColdCallTurnStatus: View {
 private struct ColdCallTurnControls: View {
     let session: ColdCallSession
     @State private var typed = ""
+    @Environment(\.theme) private var theme
 
     var body: some View {
         VStack(spacing: 12) {
@@ -211,7 +223,7 @@ private struct ColdCallTurnControls: View {
                     .font(.footnote)
             case .typing:
                 TextField("Type your answer", text: $typed, axis: .vertical)
-                    .textFieldStyle(.roundedBorder)
+                    .themedField()
                     .lineLimit(2...5)
                 Button {
                     session.submitTyped(typed)
@@ -219,13 +231,13 @@ private struct ColdCallTurnControls: View {
                 } label: {
                     Text("Submit").font(.headline).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .themedPrimaryButton()
                 .controlSize(.large)
             case .manualRating:
                 HStack {
                     ForEach(Rating.allCases) { rating in
                         Button(rating.label) { session.chooseRating(rating) }
-                            .buttonStyle(.bordered)
+                            .ratingButton(rating)
                             .frame(maxWidth: .infinity)
                     }
                 }
@@ -235,7 +247,7 @@ private struct ColdCallTurnControls: View {
                 } label: {
                     Text("Next").font(.headline).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .themedPrimaryButton()
                 .controlSize(.large)
                 .opacity(session.isWaitingForNext ? 1 : 0)
                 .disabled(!session.isWaitingForNext)
@@ -250,12 +262,13 @@ private struct ColdCallTurnControls: View {
 private struct ProgressDots: View {
     let total: Int
     let current: Int
+    @Environment(\.theme) private var theme
 
     var body: some View {
         HStack(spacing: 6) {
             ForEach(0..<total, id: \.self) { index in
                 Circle()
-                    .fill(index <= current ? Color.accentColor : Color.secondary.opacity(0.3))
+                    .fill(index <= current ? theme.accent : Color.secondary.opacity(0.3))
                     .frame(width: 8, height: 8)
             }
         }
@@ -267,9 +280,12 @@ private struct ProgressDots: View {
 /// The big badge under the feedback: when the card comes back, green when right.
 private struct ScheduleBadge: View {
     let note: ColdCallSession.ScheduleNote
+    @Environment(\.theme) private var theme
 
     var body: some View {
-        let color: Color = note.isCorrect ? .green : .red
+        // Heights draws a solid tile in the Good or Again rating colors.
+        let pair = note.isCorrect ? theme.good : theme.again
+        let color: Color = theme.isClassic ? (note.isCorrect ? .green : .red) : pair.foreground
         HStack(spacing: 12) {
             Image(systemName: note.isCorrect ? "checkmark.circle.fill" : "arrow.counterclockwise.circle.fill")
                 .font(.largeTitle)
@@ -280,7 +296,7 @@ private struct ScheduleBadge: View {
         .foregroundStyle(color)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(color.opacity(0.15), in: .rect(cornerRadius: 16))
+        .background(theme.isClassic ? color.opacity(0.15) : pair.background, in: .rect(cornerRadius: 16))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(note.isCorrect ? "Correct. \(note.text)" : "Try again soon. \(note.text)")
         .transition(.scale.combined(with: .opacity))
@@ -290,14 +306,24 @@ private struct ScheduleBadge: View {
 /// Green, orange or red label for the verdict.
 struct VerdictChip: View {
     let verdict: ColdCallVerdict
+    @Environment(\.theme) private var theme
 
     var body: some View {
         Text(verdict.rawValue.capitalized)
             .font(.subheadline.weight(.semibold))
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
-            .background(color.opacity(0.2), in: .capsule)
-            .foregroundStyle(color)
+            .background(theme.isClassic ? color.opacity(0.2) : pair.background, in: .capsule)
+            .foregroundStyle(theme.isClassic ? color : pair.foreground)
+    }
+
+    /// Heights chips use the rating colors: Good, Hard and Again.
+    private var pair: ColorPair {
+        switch verdict {
+        case .correct: theme.good
+        case .partial, .vague: theme.hard
+        case .incorrect: theme.again
+        }
     }
 
     private var color: Color {
@@ -312,6 +338,7 @@ struct VerdictChip: View {
 /// After the session: each question, what was said, the verdict and the new schedule.
 struct ColdCallSummaryView: View {
     let session: ColdCallSession
+    @Environment(\.theme) private var theme
 
     var body: some View {
         List {
@@ -321,29 +348,35 @@ struct ColdCallSummaryView: View {
                         .font(.title2.weight(.bold))
                 } else {
                     Text("\(session.correctCount) of \(session.finishedTurns.count) correct")
-                        .font(.title2.weight(.bold))
+                        .font(theme.display(24, relativeTo: .title2, weight: .bold, classic: .title2.weight(.bold)))
                 }
                 if !session.updatesSchedule {
                     Text("Practice only. Your schedule didn't change.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(theme.textMuted)
                 }
             }
+            .themedRow(.plain)
             ForEach(session.finishedTurns) { turn in
                 Section {
                     ColdCallSummaryRow(turn: turn, updatesSchedule: session.updatesSchedule)
                 }
+                .themedRow(.plain)
             }
         }
+        .themedListBackground()
     }
 }
 
 private struct ColdCallSummaryRow: View {
     let turn: ColdCallSession.Turn
     let updatesSchedule: Bool
+    @Environment(\.theme) private var theme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(turn.question).font(.headline)
+            Text(turn.question)
+                .font(theme.display(17, relativeTo: .headline))
+                .foregroundStyle(theme.textPrimary)
             Text(turn.transcript.isEmpty ? "(no answer)" : "You said: \(turn.transcript)")
                 .foregroundStyle(.secondary)
             if let followUp = turn.followUp {
