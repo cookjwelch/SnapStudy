@@ -111,6 +111,14 @@ struct ColdCallDebugView: View {
             }
             .disabled(isCheckingVoice)
             if isCheckingVoice { ProgressView() }
+            Button("Check clip edges") {
+                Task {
+                    isCheckingVoice = true
+                    voiceCheck = await NaturalSpeechIO.edgeCheck()
+                    isCheckingVoice = false
+                }
+            }
+            .disabled(isCheckingVoice)
             if let voiceCheck {
                 Text(voiceCheck)
                     .font(.footnote)

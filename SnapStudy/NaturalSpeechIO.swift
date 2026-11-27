@@ -361,6 +361,54 @@ extension NaturalSpeechIO {
         return levels.joined(separator: ", ") + ". First bytes: " + head
     }
 
+    /// Debug check: fetches teacher responses and questions exactly the way the app
+    /// does, then reports loudness (dB, 50 ms steps) of the first and last 0.6 s of
+    /// each clip, raw and as it plays after cleanup. Static shows up as a bump in a
+    /// quiet stretch before the first word or after the last one.
+    static func edgeCheck() async -> String {
+        let lines = [
+            "Spot on. You nailed the key idea.",
+            "Not quite. The key idea is that a dollar today is worth more than a dollar tomorrow.",
+            "No problem. The answer is: current assets minus current liabilities.",
+            "Walk me through it: what is net present value, and why do we discount future cash flows?",
+            "What does WACC stand for, and what does it represent?",
+            "How would you define customer acquisition cost?",
+        ]
+        let voice = FirebaseAI.firebaseAI(backend: .googleAI()).generativeModel(
+            modelName: modelName,
+            generationConfig: GenerationConfig(responseModalities: [.audio], speechConfig: SpeechConfig(voiceName: voiceName)),
+            requestOptions: RequestOptions(timeout: 20))
+        var report: [String] = []
+        for (number, line) in lines.enumerated() {
+            guard let audio = await fetchWhole(line, with: voice) else {
+                report.append("\(number + 1). No audio came back.")
+                continue
+            }
+            let raw = SpeechAudio.samples(fromPCM16: audio.data)
+            let played = SpeechAudio.cleaned(raw, sampleRate: audio.sampleRate, isStart: true, isEnd: true)
+            let rate = audio.sampleRate
+            report.append("""
+            \(number + 1). \(number < 3 ? "Response" : "Question"), \(String(format: "%.1f", Double(raw.count) / rate)) s
+            raw start: \(levels(raw, fromStart: true, sampleRate: rate))
+            raw end: \(levels(raw, fromStart: false, sampleRate: rate))
+            played end: \(levels(played, fromStart: false, sampleRate: rate))
+            """)
+        }
+        return report.joined(separator: "\n")
+    }
+
+    /// Loudness of twelve 50 ms slices at the start or the end of a clip.
+    private static func levels(_ samples: [Float], fromStart: Bool, sampleRate: Double) -> String {
+        let window = Int(sampleRate * 0.05)
+        let span = min(samples.count, window * 12)
+        let slice = fromStart ? Array(samples.prefix(span)) : Array(samples.suffix(span))
+        return stride(from: 0, to: slice.count, by: window).map { start -> String in
+            let piece = slice[start..<min(start + window, slice.count)]
+            let rms = (piece.reduce(0) { $0 + $1 * $1 } / Float(piece.count)).squareRoot()
+            return String(Int((20 * log10(max(rms, 0.000_01))).rounded()))
+        }.joined(separator: " ")
+    }
+
     /// Wraps raw 16-bit mono PCM in a WAV header so another model can listen to it.
     private static func wavFile(pcm: Data, sampleRate: Double) -> Data {
         var wav = Data()

@@ -59,7 +59,9 @@ struct SpeechAudioTests {
         let word = (0..<12_000).map { Float(sin(Double($0) * 0.2)) * 0.5 }
         let pause = [Float](repeating: 0, count: Int(rate * 0.15))
         let softWord = (0..<Int(rate * 0.2)).map { Float(sin(Double($0) * 0.2)) * 0.06 }
-        let cleaned = SpeechAudio.cleaned(word + pause + softWord, sampleRate: rate, isStart: false, isEnd: true)
+        // Real clips end with silence after the last word.
+        let ending = [Float](repeating: 0, count: Int(rate * 0.3))
+        let cleaned = SpeechAudio.cleaned(word + pause + softWord + ending, sampleRate: rate, isStart: false, isEnd: true)
         #expect(cleaned.count >= word.count + pause.count + softWord.count - Int(rate * 0.01))
     }
 
@@ -71,5 +73,25 @@ struct SpeechAudioTests {
         #expect(tail.last == 0)
         // A whole line is never dropped, even if it is quiet.
         #expect(SpeechAudio.cleaned(staticOnly, sampleRate: rate, isStart: true, isEnd: true).count == staticOnly.count)
+    }
+
+    @Test func aLoudBurstAtTheVeryEndAfterSilenceIsCut() {
+        // The pattern measured on whole clips: speech, about 0.2 s of near silence
+        // (-66 dB), then a burst getting louder (to about -4 dB) right up to the last sample.
+        let word = (0..<12_000).map { Float(sin(Double($0) * 0.2)) * 0.5 }
+        let silence = [Float](repeating: 0.0005, count: Int(rate * 0.2))
+        let burst = (0..<Int(rate * 0.2)).map { index -> Float in
+            let loudness = 0.25 + 0.6 * Float(index) / Float(rate * 0.2)
+            return index.isMultiple(of: 2) ? loudness : -loudness
+        }
+        let cleaned = SpeechAudio.cleaned(word + silence + burst, sampleRate: rate, isStart: true, isEnd: true)
+        #expect(cleaned.count <= word.count + Int(rate * SpeechAudio.tailPadding))
+        #expect(cleaned.last == 0)
+    }
+
+    @Test func speechThatRunsToTheEndIsNotTreatedAsABurst() {
+        // No silence before the loud ending, so it is a word and stays.
+        let word = (0..<12_000).map { Float(sin(Double($0) * 0.2)) * 0.5 }
+        #expect(SpeechAudio.withoutTrailingBurst(word, sampleRate: rate).count == word.count)
     }
 }

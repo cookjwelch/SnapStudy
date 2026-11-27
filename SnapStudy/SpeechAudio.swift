@@ -34,6 +34,7 @@ enum SpeechAudio {
                         keepIfNoWords: Bool = true) -> [Float] {
         var result = samples
         if isEnd {
+            result = withoutTrailingBurst(result, sampleRate: sampleRate)
             // A tail with no words keeps just enough to fade smoothly to silence.
             let end = endOfSpeech(in: result, sampleRate: sampleRate)
                 ?? (keepIfNoWords ? result.count : min(result.count, Int(sampleRate * fadeOut)))
@@ -77,6 +78,36 @@ enum SpeechAudio {
         guard let lastWord = sounds.last(where: { $0.peak >= softestWordPeak }) else { return nil }
         let end = (lastWord.last + 1) * window
         return min(samples.count, end + Int(sampleRate * tailPadding))
+    }
+
+    /// A whole clip from the voice can end with a loud burst (measured at -12 to -4 dB,
+    /// about 0.2 s long) that starts after the speech has already gone quiet and runs
+    /// right to the last sample. That is the static. Real speech fades out, so a clip
+    /// that is still loud on its very last slice after a silence never ends in a word.
+    static let longestBurst = 0.4
+    static let silenceBeforeBurst = 0.1
+    static let silentLevel: Float = 0.0056   // about -45 dB
+
+    static func withoutTrailingBurst(_ samples: [Float], sampleRate: Double) -> [Float] {
+        let window = max(Int(sampleRate * 0.01), 1)
+        let levels = stride(from: 0, to: samples.count, by: window).map { start -> Float in
+            let end = min(start + window, samples.count)
+            var sum: Float = 0
+            for index in start..<end { sum += samples[index] * samples[index] }
+            return (sum / Float(end - start)).squareRoot()
+        }
+        // Only a clip that is loud on its very last slice can end in a burst.
+        guard let last = levels.last, last >= softestWordPeak else { return samples }
+
+        var burstStart = levels.count - 1
+        while burstStart > 0 && levels[burstStart - 1] >= quietLevel { burstStart -= 1 }
+        guard Double(levels.count - burstStart) * 0.01 <= longestBurst else { return samples }
+
+        var silenceStart = burstStart
+        while silenceStart > 0 && levels[silenceStart - 1] < silentLevel { silenceStart -= 1 }
+        guard Double(burstStart - silenceStart) * 0.01 >= silenceBeforeBurst else { return samples }
+
+        return Array(samples.prefix(burstStart * window))
     }
 
     private static func applyFade(to samples: inout [Float], length: Int, atEnd: Bool) {
