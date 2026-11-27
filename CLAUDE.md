@@ -49,6 +49,9 @@ SnapStudy/
   Views/ReminderSettingsView.swift Reminder on/off toggle and time picker (@AppStorage)
   Views/SettingsView.swift        Settings sheet with the Labs toggles (experimental features)
   App/Labs.swift                  LabsKey: @AppStorage keys for the Labs flags (default off)
+  Models/ConceptMap.swift         ConceptNode, ConceptLink, ConceptMap (Phase A)
+  Services/ForceLayout.swift      Hand-written force-directed graph layout (pure, tested)
+  Views/ConceptMapDebugView.swift DEBUG only: fake 30-node graph to check the layout engine
   Views/ReviewView.swift          Flip-card review with Again/Hard/Good/Easy and FlashcardView
   Views/DocumentScannerView.swift VisionKit wrapper
 SnapStudyTests/
@@ -56,6 +59,7 @@ SnapStudyTests/
   ReviewStatsTests.swift
   ReminderPlannerTests.swift
   PagePlannerTests.swift
+  ForceLayoutTests.swift
 ```
 
 ## Data model

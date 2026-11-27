@@ -17,6 +17,14 @@ struct SettingsView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    #if DEBUG
+                    // Developer check for the layout engine. Hidden in release builds and when the flag is off.
+                    if conceptMapEnabled {
+                        NavigationLink("Layout preview (debug)") {
+                            ConceptMapDebugView()
+                        }
+                    }
+                    #endif
                 } header: {
                     Text("Labs")
                 } footer: {
