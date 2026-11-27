@@ -53,6 +53,9 @@ SnapStudy/
   Services/ForceLayout.swift      Hand-written force-directed graph layout (pure, tested)
   Services/ConceptMapBuilder.swift Two Gemini passes: concepts per deck, then merges and links
   Services/ConceptGraphCleaner.swift Cleans the AI graph: aliases, merges, link caps (pure, tested)
+  Services/ConceptMastery.swift   Mastery per concept and its color level (pure, tested)
+  Views/ConceptMapView.swift      Concept Map screen: load, build, error states (Labs)
+  Views/ConceptMapCanvas.swift    Obsidian-style graph: Canvas drawing, zoom, pan, tap, drag
   Views/ConceptMapDebugView.swift DEBUG only: fake 30-node graph to check the layout engine
   Views/ReviewView.swift          Flip-card review with Again/Hard/Good/Easy and FlashcardView
   Views/DocumentScannerView.swift VisionKit wrapper
@@ -63,6 +66,7 @@ SnapStudyTests/
   PagePlannerTests.swift
   ForceLayoutTests.swift
   ConceptGraphCleanerTests.swift
+  ConceptMasteryTests.swift
 ```
 
 ## Data model

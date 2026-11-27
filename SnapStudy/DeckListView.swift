@@ -17,7 +17,9 @@ struct DeckListView: View {
     @State private var showStats = false
     @State private var showReminders = false
     @State private var showSettings = false
+    @State private var showConceptMap = false
     @State private var session: ReviewSession?
+    @AppStorage(LabsKey.conceptMap) private var conceptMapEnabled = false
 
     var body: some View {
         NavigationStack {
@@ -67,6 +69,14 @@ struct DeckListView: View {
                         showStats = true
                     }
                 }
+                // Labs: only visible when the Concept Map flag is on.
+                if conceptMapEnabled {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Map", systemImage: "point.3.connected.trianglepath.dotted") {
+                            showConceptMap = true
+                        }
+                    }
+                }
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
                         Button("Settings…", systemImage: "gear") { showSettings = true }
@@ -88,6 +98,9 @@ struct DeckListView: View {
             }
             .sheet(isPresented: $showSettings) {
                 SettingsView()
+            }
+            .fullScreenCover(isPresented: $showConceptMap) {
+                ConceptMapView()
             }
             .fullScreenCover(item: $session) { session in
                 ReviewView(session: session)

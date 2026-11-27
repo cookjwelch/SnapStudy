@@ -221,6 +221,17 @@ Tests for `ForceLayout`:
 - Every position stays finite and inside the bounds.
 - The same input gives the same output across two runs.
 
+### Decisions made while building (these override the numbers above)
+
+Tuned during A1 and A3. Keep these unless I say otherwise.
+
+- **Layout forces.** The center pull is `0.6 * distance` (the `0.05 * k` above let nodes pile up against the edges). Nodes only repel each other within `2k`, the grid variant from the original Fruchterman-Reingold paper.
+- **Layout area.** The layout runs in its own area of about 100 by 100 points per concept, 1.4 times taller than wide to suit a portrait phone. The screen zooms to fit the dots plus room for labels, and that fit is frozen once the layout settles so dragging a dot never moves the view.
+- **Obsidian look.** Dots are colored by mastery (gray when unstudied), and dot size follows the number of connections, not cards: `5 + 2 * sqrt(links)`, capped at 14. Links are thin and light, with cross-course links dashed in the accent color.
+- **Labels.** Labels fade in as the dots spread apart on screen (pinch to see more). They are placed most connected first, and a label is skipped if it would overlap another label or any dot. Long names end in an ellipsis after 17 characters. The selected concept and its neighbors always get labels.
+- **Touch.** Taps, dot drags and panning share one drag gesture so a tap selects instantly. Double tap to reset runs alongside it.
+- **Optional for A5.** While dragging a dot, briefly let the layout move again so connected dots follow (Obsidian's live feel). Drop it if it misbehaves.
+
 ### Map screen
 
 Add `ConceptMapView.swift`. When the flag is on, it opens from a "Map" button in the home screen toolbar.

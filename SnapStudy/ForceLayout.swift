@@ -23,6 +23,9 @@ struct ForceLayout {
     var temperature: CGFloat
 
     var isSettled: Bool { temperature < 0.5 }
+    /// Above 1, the center pull is weaker up and down than sideways, so the
+    /// graph settles taller than wide and fills a portrait phone screen.
+    var verticalStretch: CGFloat = 1
 
     /// Space kept between two circles, on top of their radii.
     static let collisionPadding: CGFloat = 8
@@ -38,9 +41,10 @@ struct ForceLayout {
 
     /// A square layout area that grows with the number of concepts (about 100 by 100
     /// points each). The map screen zooms this to fit, so it works on any phone.
-    static func worldSize(nodeCount: Int) -> CGSize {
+    static func worldSize(nodeCount: Int, verticalStretch: CGFloat = 1) -> CGSize {
         let side = max(300, (CGFloat(max(nodeCount, 1)) * 100 * 100).squareRoot())
-        return CGSize(width: side, height: side)
+        let stretch = max(verticalStretch, 0.1).squareRoot()
+        return CGSize(width: side / stretch, height: side * stretch)
     }
 
     init(nodes: [Node], edges: [(Int, Int)], size: CGSize) {
@@ -63,8 +67,15 @@ struct ForceLayout {
     }
 
     /// Bigger concepts (more cards) get bigger circles, up to a limit.
+    /// Used by the debug preview and the layout tests.
     static func radius(forCardCount count: Int) -> CGFloat {
         min(34, 14 + 3 * CGFloat(Double(max(count, 0)).squareRoot()))
+    }
+
+    /// Obsidian-style dots for the real map: small, and bigger for concepts with
+    /// more connections, so the hub ideas stand out.
+    static func radius(forLinkCount count: Int) -> CGFloat {
+        min(14, 5 + 2 * CGFloat(Double(max(count, 0)).squareRoot()))
     }
 
     // MARK: - Simulation
@@ -118,7 +129,7 @@ struct ForceLayout {
             guard distance > 1 else { continue }
             let pull = Self.gravity * distance
             displacement[i].dx += direction.dx * pull
-            displacement[i].dy += direction.dy * pull
+            displacement[i].dy += direction.dy * pull / verticalStretch
         }
 
         // 4. Move each node, but never further than the current temperature.
