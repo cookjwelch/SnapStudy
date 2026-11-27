@@ -1,0 +1,81 @@
+# SnapStudy presentation cheat sheet
+
+One line to open with: "SnapStudy turns a photo of your notes into flashcards, then schedules each review for the moment you are about to forget it."
+
+## The pipeline (30 seconds)
+
+1. VisionKit document camera, wrapped for SwiftUI (`DocumentScannerView`).
+2. Vision framework reads the text on the device. PDFs use their built-in text.
+3. Pages with almost no text (diagrams) go to Gemini as images (`PagePlanner`).
+4. Gemini returns flashcards as structured JSON that decodes straight into Swift types.
+5. The scheduler decides when each card comes back. Everything syncs through Firestore.
+
+## 1. The scheduler (modified SM-2, written by hand)
+
+- Again: back in 10 minutes, a lapse is counted, ease drops by 0.2.
+- First success: 1 day (3 if Easy). Second: 6 days (3 if Hard, 8 if Easy).
+- After that: interval times a multiplier. Hard is 1.2, Good is the card's ease, Easy is ease times 1.3. It always grows by at least a day.
+- Ease follows the SM-2 formula and never goes below 1.3.
+- Due dates land at the start of the day. Mastered means an interval of 21 days or more.
+- **Why it is good:** one pure function with `now` and `calendar` passed in, so it is fully unit tested with no Firebase and no real clock.
+
+## 2. Concept Map (Labs)
+
+- Two Gemini passes: concepts per deck, then merges and links across decks.
+- `ConceptGraphCleaner` fixes the AI output: aliases, duplicate merges, at most 6 links per node, 200 links and 120 nodes overall.
+- `ForceLayout` is a force-directed graph layout written from scratch: connected nodes pull together, all nodes push apart, hubs draw bigger. It is deterministic (same input, same picture) and tested for no overlaps.
+- Dot color comes from live mastery, computed from the cards' schedules, so studying changes the map.
+- **If asked why not a library:** I wanted to understand it, and it is about 150 lines.
+
+## 3. Cold Call (Labs)
+
+- A "professor" asks a card out loud, you answer by voice, Gemini grades it.
+- **Rules live in plain Swift (`ColdCallPolicy`), not in the AI:** a give-up ("I don't know") skips the AI and counts as Again. Incorrect is always Again. Partial is capped at Hard. At most one follow-up per card, and after a follow-up the best rating is Hard.
+- The AI judges meaning, the code decides what the rating is. That keeps grading predictable and testable.
+- Queue: due cards first, then the ones you know least.
+- Speed: questions are reworded in one batch while you pick options, and low "thinking" settings cut the grading wait to about 2 seconds.
+- Simulator note: the microphone crashes the Simulator, so answers are typed there. Use the real phone for voice.
+
+## 4. The natural voice, and the static bug
+
+- Gemini text-to-speech, voice "Charon". Questions are fetched ahead of time, feedback is streamed.
+- **Story worth telling:** every whole clip ended with a short loud burst. I measured clip edges, found the pattern, and wrote a trimmer that finds the silence before the burst and cuts there. Streamed clips do not have the burst, so they are held back 0.6 seconds and ended the same way.
+- I first tried the Live API, but it answered the questions instead of reading them, so I switched to the text-to-speech model.
+- If the Wi-Fi is bad it falls back to the iPhone voice.
+
+## 5. Siri, Shortcuts, Spotlight and the widget (Labs)
+
+- App Intents: Start Review, Cards Due, Cold Call Me, Open Concept Map. Decks are App Entities, indexed in Spotlight.
+- The widget cannot use Firebase, so the app writes a small snapshot file into a shared App Group folder, and widget buttons write ratings to a queue file. The app applies the queue when it opens.
+- **Lesson learned:** I first used UserDefaults, but it reaches disk a few seconds late, so the widget showed the previous tap. Atomic JSON files fixed it. Turning off the widget's default blur transition fixed the last stale-frame problem.
+
+## 6. Themes (Appearance in Settings)
+
+- One `Theme` value (colors, radii, fonts) goes into the SwiftUI environment. Screens read the theme and never hard-code a color.
+- Classic is the original look and the default. Heights is a maroon, gold and ivory look with Playfair Display, plus a night variant that follows dark mode.
+- A unit test checks every Heights text color for at least 4.5:1 contrast. It caught a night color that was too dark.
+- Switching themes changes the whole app and the widget at once.
+
+## Safety net (say this if asked about risk)
+
+- Every big feature sits behind a Labs toggle and is fully hidden when off.
+- New Firestore data only adds optional fields, so old versions keep working.
+- Tags `demo-safe-1` to `demo-safe-6` mark known-good versions to roll back to.
+- 101 unit tests cover the scheduler, graph cleanup, layout, grading rules, audio trimming, widget storage and contrast.
+
+## Likely questions
+
+- **Why Gemini?** Structured JSON output means the cards decode directly, and Firebase AI Logic keeps the API key out of the app.
+- **Is the data private?** Firestore rules allow only the signed-in user to read their own documents. OCR happens on the device.
+- **What if the AI fails?** Card generation shows an error state and a retry. Cold Call falls back to manual rating. Voice falls back to the iPhone voice.
+- **What was hardest?** The audio static (found by measuring, not guessing) and the widget redraw lag.
+
+## Demo order (suggested)
+
+1. Home screen, due count, deck list.
+2. Live scan of the printed slide, generate cards, edit, save.
+3. Review a few cards and point at the interval under each button.
+4. Stats, then Concept Map and tapping a weak concept.
+5. Cold Call on one deck.
+6. Say "Hey Siri" or show the widget.
+7. Switch Appearance to Heights and back.
