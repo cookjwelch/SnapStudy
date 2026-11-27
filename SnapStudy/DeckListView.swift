@@ -69,7 +69,7 @@ struct DeckListView: View {
                         Button("Reminders…", systemImage: "bell") { showReminders = true }
                         Button("Sign Out", role: .destructive) { auth.signOut() }
                     } label: {
-                        Image(systemName: "person.crop.circle")
+                        Label("Account", systemImage: "person.crop.circle")
                     }
                 }
             }
@@ -107,6 +107,14 @@ struct DeckListView: View {
 struct DueBanner: View {
     let count: Int
     let onStart: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// Side by side normally, stacked at the largest text sizes.
+    private var layout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout())
+    }
 
     var body: some View {
         if count == 0 {
@@ -117,13 +125,16 @@ struct DueBanner: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("All caught up for today")
         } else {
-            HStack {
+            layout {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(count)")
-                        .font(.system(size: 40, weight: .bold, design: .rounded))
+                        // A text style (not a fixed size) so it grows with Dynamic Type.
+                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
                     Text(count == 1 ? "card due today" : "cards due today")
                         .foregroundStyle(.secondary)
                 }
+                // Read as one phrase: "4, cards due today".
+                .accessibilityElement(children: .combine)
                 Spacer()
                 Button("Start Review", action: onStart)
                     .buttonStyle(.borderedProminent)
@@ -138,9 +149,18 @@ struct DeckRow: View {
     let deck: Deck
     let total: Int
     let due: Int
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// At the largest text sizes the "due" badge moves under the title,
+    /// so a long title gets the full row width instead of a narrow column.
+    private var layout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout())
+    }
 
     var body: some View {
-        HStack {
+        layout {
             VStack(alignment: .leading, spacing: 4) {
                 Text(deck.title).font(.headline)
                 Text("\(total) cards")
@@ -157,5 +177,7 @@ struct DeckRow: View {
                     .foregroundStyle(.orange)
             }
         }
+        // VoiceOver reads the row as one sentence: "Porter's Five Forces, 4 cards, 2 due".
+        .accessibilityElement(children: .combine)
     }
 }

@@ -8,6 +8,12 @@ struct DeckDetailView: View {
     @State private var confirmDelete = false
     @State private var isDeleting = false
     @State private var deleteError: String?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// The three stage tiles sit in a row normally and stack at the largest text sizes.
+    private var tileLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
+    }
 
     var body: some View {
         let cards = store.cards(in: deck)
@@ -15,7 +21,7 @@ struct DeckDetailView: View {
 
         List {
             Section {
-                HStack {
+                tileLayout {
                     ForEach(Card.Stage.allCases, id: \.self) { stage in
                         StatTile(title: stage.rawValue, value: store.count(stage, in: deck))
                     }
@@ -26,10 +32,16 @@ struct DeckDetailView: View {
                 Button {
                     session = ReviewSession(title: deck.title, cards: due)
                 } label: {
-                    Label(
-                        due.isEmpty ? "Nothing due right now" : "Study \(due.count) Due",
-                        systemImage: "rectangle.stack"
-                    )
+                    let title = due.isEmpty ? "Nothing due right now" : "Study \(due.count) Due"
+                    // At the largest text sizes the icon pushes the wrapped text off the edge,
+                    // so show the words only.
+                    Group {
+                        if dynamicTypeSize.isAccessibilitySize {
+                            Text(title).multilineTextAlignment(.center)
+                        } else {
+                            Label(title, systemImage: "rectangle.stack")
+                        }
+                    }
                     .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
@@ -65,7 +77,7 @@ struct DeckDetailView: View {
                     confirmDelete = true
                 }
             } label: {
-                Image(systemName: "ellipsis.circle")
+                Label("Deck Options", systemImage: "ellipsis.circle")
             }
         }
         .confirmationDialog("Delete \"\(deck.title)\" and all its cards?", isPresented: $confirmDelete, titleVisibility: .visible) {

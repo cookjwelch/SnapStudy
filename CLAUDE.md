@@ -126,7 +126,7 @@ The starter code for week 1 and most of week 2 was written outside Xcode and has
 - [x] A Stats screen with a Swift Charts chart of cards by stage and reviews per day. Reviews per day needs a small review log (one document per review with cardId, rating and date).
 - [x] Better empty, loading and error states everywhere. Make the generating step feel fast, for example by showing the page thumbnails while waiting.
 - [x] Consistent visual style with an app icon, accent color and a launch screen.
-- [ ] Accessibility checks with Dynamic Type and VoiceOver labels on the flashcard and rating buttons.
+- [x] Accessibility checks with Dynamic Type and VoiceOver labels on the flashcard and rating buttons.
 
 ### Stretch (only if everything above is solid)
 - [ ] PDF import with fileImporter and PDFKit, using the same pipeline.
