@@ -24,7 +24,10 @@ final class NaturalSpeechIO: SpeechIO {
     /// The model sends 16-bit PCM. 24 kHz is used when the reply doesn't say.
     nonisolated static let defaultSampleRate = 24_000.0
     /// How much of a streamed line is held back until the stream ends.
-    static let streamHoldBack = 0.35
+    static let streamHoldBack = 0.6
+    /// Silence played after every line, so the speaker finishes cleanly before
+    /// the player pauses or the microphone starts.
+    static let trailingSilence = 0.12
     /// After this many failed lines in a row, the iPhone voice takes over for good.
     static let failuresBeforeGivingUp = 2
 
@@ -154,7 +157,10 @@ final class NaturalSpeechIO: SpeechIO {
         guard rewire(for: audio.sampleRate) else { return false }
         let samples = SpeechAudio.cleaned(SpeechAudio.samples(fromPCM16: audio.data), sampleRate: audio.sampleRate,
                                           isStart: true, isEnd: true)
-        await playAll { schedule(samples, sampleRate: audio.sampleRate) }
+        await playAll {
+            schedule(samples, sampleRate: audio.sampleRate)
+            scheduleSilence(sampleRate: audio.sampleRate)
+        }
         return true
     }
 
@@ -201,6 +207,7 @@ final class NaturalSpeechIO: SpeechIO {
             // If words already played, a held-back tail with no words is only noise.
             schedule(SpeechAudio.cleaned(held, sampleRate: rate, isStart: isFirst, isEnd: true, keepIfNoWords: isFirst),
                      sampleRate: rate)
+            scheduleSilence(sampleRate: rate)
             return true
         }
         streamTask = task
@@ -243,6 +250,10 @@ final class NaturalSpeechIO: SpeechIO {
         guard let buffer = Self.pcmBuffer(from: samples, sampleRate: sampleRate) else { return }
         buffersPlaying += 1
         Self.schedule(buffer, on: player, io: self)
+    }
+
+    private func scheduleSilence(sampleRate: Double) {
+        schedule([Float](repeating: 0, count: Int(sampleRate * Self.trailingSilence)), sampleRate: sampleRate)
     }
 
     /// Schedules everything, then waits until it has all played.

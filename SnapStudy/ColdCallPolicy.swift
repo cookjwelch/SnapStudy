@@ -92,10 +92,9 @@ enum ColdCallPolicy {
         return first + queue(from: rest, length: length - first.count, now: now)
     }
 
-    /// The sentence that ends the feedback, using Scheduler.previewLabel ("6 days" or "10 min").
-    static func scheduleSentence(for label: String) -> String {
-        let spoken = label.replacingOccurrences(of: " min", with: " minutes")
-        return "That one comes back in \(spoken)."
+    /// The badge under the feedback, from Scheduler.previewLabel ("6 days" or "10 min").
+    static func scheduleBadge(for label: String) -> String {
+        "Back in " + label.replacingOccurrences(of: " min", with: " minutes")
     }
 
     /// Key terms from the card's answer (and the concept name, first) that help

@@ -159,6 +159,9 @@ private struct ColdCallTurnStatus: View {
             }
             Text(session.feedback)
                 .font(.title3)
+            if let note = session.scheduleNote {
+                ScheduleBadge(note: note)
+            }
         case .manualRating:
             Text("Couldn't grade that one. How did you do?")
                 .font(.title3)
@@ -242,6 +245,27 @@ private struct ProgressDots: View {
         }
         .accessibilityElement()
         .accessibilityLabel("Question \(current + 1) of \(total)")
+    }
+}
+
+/// The big badge under the feedback: when the card comes back, green when right.
+private struct ScheduleBadge: View {
+    let note: ColdCallSession.ScheduleNote
+
+    var body: some View {
+        let color: Color = note.isCorrect ? .green : .red
+        HStack(spacing: 12) {
+            Image(systemName: note.isCorrect ? "checkmark.circle.fill" : "arrow.counterclockwise.circle.fill")
+                .font(.largeTitle)
+            Text(note.text)
+                .font(.title3.bold())
+        }
+        .foregroundStyle(color)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(color.opacity(0.15), in: .rect(cornerRadius: 16))
+        .accessibilityElement(children: .combine)
+        .transition(.scale.combined(with: .opacity))
     }
 }
 

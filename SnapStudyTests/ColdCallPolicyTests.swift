@@ -99,9 +99,9 @@ struct ColdCallPolicyTests {
         #expect(queue.map(\.id) == ["dueFirst", "dueLater", "weak"])
     }
 
-    @Test func scheduleSentenceSaysTheNextInterval() {
-        #expect(ColdCallPolicy.scheduleSentence(for: "6 days") == "That one comes back in 6 days.")
-        #expect(ColdCallPolicy.scheduleSentence(for: "10 min") == "That one comes back in 10 minutes.")
+    @Test func scheduleBadgeSaysTheNextInterval() {
+        #expect(ColdCallPolicy.scheduleBadge(for: "6 days") == "Back in 6 days")
+        #expect(ColdCallPolicy.scheduleBadge(for: "10 min") == "Back in 10 minutes")
     }
 
     @Test func conceptQueueStartsWithItsOwnCardsThenFillsFromNeighbors() {

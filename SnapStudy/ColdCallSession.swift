@@ -55,6 +55,13 @@ final class ColdCallSession: Identifiable {
     private(set) var feedback = ""
     /// The grade behind the feedback on screen, for the verdict chip.
     private(set) var shownGrade: ColdCallGrade?
+    /// When the card comes back, shown as a badge under the feedback instead of spoken.
+    private(set) var scheduleNote: ScheduleNote?
+
+    struct ScheduleNote: Equatable {
+        let text: String        // "Back in 6 days"
+        let isCorrect: Bool     // green when right, red otherwise
+    }
     private(set) var voiceAvailable = false
     /// A short note about a fallback, like switching to typing.
     private(set) var notice: String?
@@ -146,6 +153,7 @@ final class ColdCallSession: Identifiable {
         listenFailures = 0
         feedback = ""
         shownGrade = nil
+        scheduleNote = nil
 
         await ask(question)
         guard let firstAnswer = await awaitAnswer(), !ended else { return }
@@ -178,11 +186,9 @@ final class ColdCallSession: Identifiable {
             rating = chosen
         }
         turns[slot].grade = grade
-        let scheduleLine = apply(rating, to: card, slot: slot)
+        scheduleNote = apply(rating, to: card, slot: slot)
 
-        feedback = [grade?.feedback ?? "", scheduleLine]
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
+        feedback = grade?.feedback ?? ""
         shownGrade = grade
         phase = .feedback
         await speech.speak(feedback)
@@ -216,16 +222,17 @@ final class ColdCallSession: Identifiable {
     }
 
     /// Saves the rating with the same store method review sessions use, unless
-    /// this is practice only. Returns the "comes back in" sentence.
-    private func apply(_ rating: Rating, to card: Card, slot: Int) -> String {
+    /// this is practice only. Returns the badge saying when the card comes back.
+    private func apply(_ rating: Rating, to card: Card, slot: Int) -> ScheduleNote? {
         // Use the latest copy of the card in case it changed while we were talking.
         let latest = store.cards.first { $0.id == card.id } ?? card
         let label = Scheduler.previewLabel(for: latest, rating: rating)
         turns[slot].rating = rating
         turns[slot].nextLabel = label
-        guard updatesSchedule else { return "" }
+        guard updatesSchedule else { return nil }
         turns[slot].nextDue = store.record(rating, for: latest, source: ReviewLog.coldCallSource).dueDate
-        return ColdCallPolicy.scheduleSentence(for: label)
+        return ScheduleNote(text: ColdCallPolicy.scheduleBadge(for: label),
+                            isCorrect: rating == .good || rating == .easy)
     }
 
     // MARK: Getting an answer
