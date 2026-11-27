@@ -105,6 +105,15 @@ struct WidgetLook {
 
     var font: Font.Design { isHeights ? .serif : .rounded }
 
+    /// Playfair Display in Heights (the files are bundled in the widget too), Apple's serif if missing.
+    func display(_ size: CGFloat, relativeTo style: Font.TextStyle, bold: Bool) -> Font {
+        let name = bold ? "PlayfairDisplay-Bold" : "PlayfairDisplay-SemiBold"
+        if UIFont(name: name, size: size) != nil {
+            return .custom(name, size: size, relativeTo: style)
+        }
+        return .system(style, design: .serif, weight: bold ? .bold : .semibold)
+    }
+
     /// What sits behind the widget.
     @ViewBuilder var background: some View {
         if let palette {
@@ -185,7 +194,8 @@ struct DueCountView: View {
                     .foregroundStyle(look.accent)
                 Spacer(minLength: 0)
                 Text("\(snapshot.dueCount)")
-                    .font(.system(.largeTitle, design: look.font).bold())
+                    .font(look.isHeights ? look.display(44, relativeTo: .largeTitle, bold: true)
+                                         : .system(.largeTitle, design: look.font).bold())
                     .foregroundStyle(look.isHeights ? look.number : look.text)
                 Text(snapshot.dueCount == 1 ? "card due" : "cards due")
                     .font(.headline)
@@ -222,8 +232,9 @@ struct CardWidgetView: View {
             // No custom transition: widgets redraw as still snapshots, and WidgetKit's
             // own fade keeps the label, text and buttons in step.
             Text(isRevealed ? card.back : card.front)
-                .font(isLarge ? .title3 : (isRevealed ? .subheadline : .headline))
-                .fontDesign(look.isHeights && !isRevealed ? .serif : nil)
+                .font(look.isHeights && !isRevealed
+                      ? look.display(isLarge ? 22 : 17, relativeTo: isLarge ? .title3 : .headline, bold: false)
+                      : (isLarge ? .title3 : (isRevealed ? .subheadline : .headline)))
                 .foregroundStyle(look.text)
                 .lineLimit(isLarge ? 8 : 3)
                 .minimumScaleFactor(0.8)

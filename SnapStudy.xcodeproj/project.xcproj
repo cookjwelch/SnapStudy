@@ -20,6 +20,79 @@
     },
   ],
   "files": [
+    {
+      "path": "PlayfairDisplay-Black.ttf",
+      "target-membership": [
+        "SnapStudy/resources",
+        "SnapStudyWidgetExtension/resources",
+      ],
+    }, {
+      "path": "PlayfairDisplay-BlackItalic.ttf",
+      "target-membership": [
+        "SnapStudy/resources",
+        "SnapStudyWidgetExtension/resources",
+      ],
+    }, {
+      "path": "PlayfairDisplay-Bold.ttf",
+      "target-membership": [
+        "SnapStudy/resources",
+        "SnapStudyWidgetExtension/resources",
+      ],
+    }, {
+      "path": "PlayfairDisplay-BoldItalic.ttf",
+      "target-membership": [
+        "SnapStudy/resources",
+        "SnapStudyWidgetExtension/resources",
+      ],
+    }, {
+      "path": "PlayfairDisplay-ExtraBold.ttf",
+      "target-membership": [
+        "SnapStudy/resources",
+        "SnapStudyWidgetExtension/resources",
+      ],
+    }, {
+      "path": "PlayfairDisplay-ExtraBoldItalic.ttf",
+      "target-membership": [
+        "SnapStudy/resources",
+        "SnapStudyWidgetExtension/resources",
+      ],
+    }, {
+      "path": "PlayfairDisplay-Italic.ttf",
+      "target-membership": [
+        "SnapStudy/resources",
+        "SnapStudyWidgetExtension/resources",
+      ],
+    }, {
+      "path": "PlayfairDisplay-Medium.ttf",
+      "target-membership": [
+        "SnapStudy/resources",
+        "SnapStudyWidgetExtension/resources",
+      ],
+    }, {
+      "path": "PlayfairDisplay-MediumItalic.ttf",
+      "target-membership": [
+        "SnapStudy/resources",
+        "SnapStudyWidgetExtension/resources",
+      ],
+    }, {
+      "path": "PlayfairDisplay-Regular.ttf",
+      "target-membership": [
+        "SnapStudy/resources",
+        "SnapStudyWidgetExtension/resources",
+      ],
+    }, {
+      "path": "PlayfairDisplay-SemiBold.ttf",
+      "target-membership": [
+        "SnapStudy/resources",
+        "SnapStudyWidgetExtension/resources",
+      ],
+    }, {
+      "path": "PlayfairDisplay-SemiBoldItalic.ttf",
+      "target-membership": [
+        "SnapStudy/resources",
+        "SnapStudyWidgetExtension/resources",
+      ],
+    },
     { "path": "SnapStudyWidgetExtension.entitlements" },
     {
       "kind": "folder",
@@ -36,9 +109,9 @@
         }, {
           "target": "SnapStudyWidgetExtension",
           "inclusions": [
+            "HeightsPalette.swift",
             "StudySnapshot.swift",
             "ThemeChoice.swift",
-            "HeightsPalette.swift",
             "WidgetIntents.swift",
           ],
         },
