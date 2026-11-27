@@ -103,4 +103,12 @@ struct ColdCallPolicyTests {
         #expect(ColdCallPolicy.scheduleSentence(for: "6 days") == "That one comes back in 6 days.")
         #expect(ColdCallPolicy.scheduleSentence(for: "10 min") == "That one comes back in 10 minutes.")
     }
+
+    @Test func conceptQueueStartsWithItsOwnCardsThenFillsFromNeighbors() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let own = [card("own1", dueInDays: 2), card("own2", dueInDays: 3)]
+        let neighbors = [card("own1", dueInDays: 2), card("dueNeighbor", dueInDays: -1), card("weakNeighbor", dueInDays: 4, interval: 1)]
+        let queue = ColdCallPolicy.queue(from: own, fillingWith: neighbors, length: 3, now: now)
+        #expect(queue.map(\.id) == ["own1", "own2", "dueNeighbor"])
+    }
 }

@@ -53,6 +53,8 @@ final class ColdCallSession: Identifiable {
     /// The question or follow-up on screen. It is always shown as text, even when spoken.
     private(set) var prompt = ""
     private(set) var feedback = ""
+    /// The grade behind the feedback on screen, for the verdict chip.
+    private(set) var shownGrade: ColdCallGrade?
     private(set) var voiceAvailable = false
     /// A short note about a fallback, like switching to typing.
     private(set) var notice: String?
@@ -70,10 +72,15 @@ final class ColdCallSession: Identifiable {
     @ObservationIgnored private var ratingContinuation: CheckedContinuation<Rating?, Never>?
     @ObservationIgnored private var nextContinuation: CheckedContinuation<Void, Never>?
 
-    init(title: String, cards: [Card], length: Int, tone: ColdCallTone, holdToTalk: Bool,
-         updatesSchedule: Bool, store: DeckStore, speech: SpeechIO) {
+    @ObservationIgnored private let concept: String?
+
+    /// `extraCards` fill the session when `cards` runs out, like a concept's neighbors.
+    /// `concept` is a key term for speech recognition.
+    init(title: String, cards: [Card], extraCards: [Card] = [], concept: String? = nil, length: Int,
+         tone: ColdCallTone, holdToTalk: Bool, updatesSchedule: Bool, store: DeckStore, speech: SpeechIO) {
         self.title = title
-        self.queue = ColdCallPolicy.queue(from: cards, length: length)
+        self.queue = ColdCallPolicy.queue(from: cards, fillingWith: extraCards, length: length)
+        self.concept = concept
         self.tone = tone
         self.holdToTalk = holdToTalk
         self.updatesSchedule = updatesSchedule
@@ -123,16 +130,19 @@ final class ColdCallSession: Identifiable {
         ratingContinuation = nil
         nextContinuation?.resume()
         nextContinuation = nil
+        // Show the summary right away, even if the questions are still being prepared.
+        phase = .summary
     }
 
     private func runTurn(_ card: Card, question: String) async {
         turns.append(Turn(id: card.id ?? UUID().uuidString, card: card, question: question))
         let slot = turns.count - 1
-        hints = ColdCallPolicy.recognitionHints(answer: card.back)
+        hints = ColdCallPolicy.recognitionHints(answer: card.back, concept: concept)
         typingThisCard = !voiceAvailable
         typingRequested = false
         listenFailures = 0
         feedback = ""
+        shownGrade = nil
 
         await ask(question)
         guard let firstAnswer = await awaitAnswer(), !ended else { return }
@@ -144,6 +154,7 @@ final class ColdCallSession: Identifiable {
         if let first = grade, ColdCallPolicy.shouldAskFollowUp(first, followUpAlreadyAsked: false) {
             turns[slot].followUp = first.followUp
             feedback = first.feedback
+            shownGrade = first
             phase = .feedback
             await speech.speak(first.feedback)
             guard !ended else { return }
@@ -169,6 +180,7 @@ final class ColdCallSession: Identifiable {
         feedback = [grade?.feedback ?? "", scheduleLine]
             .filter { !$0.isEmpty }
             .joined(separator: " ")
+        shownGrade = grade
         phase = .feedback
         await speech.speak(feedback)
         // Typed answers wait for Next, so the feedback doesn't vanish before it's read.

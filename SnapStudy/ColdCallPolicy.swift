@@ -84,6 +84,14 @@ enum ColdCallPolicy {
         return queue
     }
 
+    /// A concept's own cards first, then its neighbors' cards to fill the session.
+    static func queue(from primary: [Card], fillingWith extra: [Card], length: Int, now: Date = .now) -> [Card] {
+        let first = queue(from: primary, length: length, now: now)
+        let used = Set(first.map { $0.id ?? $0.front })
+        let rest = extra.filter { !used.contains($0.id ?? $0.front) }
+        return first + queue(from: rest, length: length - first.count, now: now)
+    }
+
     /// The sentence that ends the feedback, using Scheduler.previewLabel ("6 days" or "10 min").
     static func scheduleSentence(for label: String) -> String {
         let spoken = label.replacingOccurrences(of: " min", with: " minutes")

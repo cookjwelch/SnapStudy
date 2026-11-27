@@ -4,6 +4,9 @@ import SwiftUI
 struct ColdCallSetupView: View {
     let title: String
     let cards: [Card]
+    /// Used when `cards` runs out, like a concept's neighbors.
+    var extraCards: [Card] = []
+    var concept: String?
 
     @Environment(DeckStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -43,7 +46,8 @@ struct ColdCallSetupView: View {
             }
             .safeAreaInset(edge: .bottom) {
                 Button {
-                    session = ColdCallSession(title: title, cards: cards, length: length, tone: tone,
+                    session = ColdCallSession(title: title, cards: cards, extraCards: extraCards,
+                                              concept: concept, length: length, tone: tone,
                                               holdToTalk: holdToTalk, updatesSchedule: updatesSchedule,
                                               store: store, speech: SystemSpeechIO())
                 } label: {
@@ -148,7 +152,7 @@ private struct ColdCallTurnStatus: View {
         case .grading:
             ProgressView("Thinking...")
         case .feedback:
-            if let grade = session.turns.last?.grade {
+            if let grade = session.shownGrade {
                 VerdictChip(verdict: grade.verdict)
             }
             Text(session.feedback)
@@ -268,8 +272,13 @@ struct ColdCallSummaryView: View {
     var body: some View {
         List {
             Section {
-                Text("\(session.correctCount) of \(session.finishedTurns.count) correct")
-                    .font(.title2.weight(.bold))
+                if session.finishedTurns.isEmpty {
+                    Text("No questions answered.")
+                        .font(.title2.weight(.bold))
+                } else {
+                    Text("\(session.correctCount) of \(session.finishedTurns.count) correct")
+                        .font(.title2.weight(.bold))
+                }
                 if !session.updatesSchedule {
                     Text("Practice only. Your schedule didn't change.")
                         .foregroundStyle(.secondary)

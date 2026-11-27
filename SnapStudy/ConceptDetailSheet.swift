@@ -11,6 +11,8 @@ struct ConceptDetailSheet: View {
     let onSelect: (String) -> Void
 
     @State private var session: ReviewSession?
+    @State private var showColdCall = false
+    @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var mastery: Double? { ConceptMastery.mastery(of: concept.cardIds, in: cardsById) }
@@ -54,6 +56,13 @@ struct ConceptDetailSheet: View {
         .fullScreenCover(item: $session) { session in
             ReviewView(session: session)
         }
+        .sheet(isPresented: $showColdCall) {
+            ColdCallSetupView(
+                title: concept.name,
+                cards: cards,
+                extraCards: ConceptMapQueries.clusterCardIds(of: concept.id, in: map).compactMap { cardsById[$0] },
+                concept: concept.name)
+        }
     }
 
     // MARK: - Pieces
@@ -96,6 +105,18 @@ struct ConceptDetailSheet: View {
             }
             .buttonStyle(.bordered)
             .disabled(cluster.cards.isEmpty)
+
+            // Labs: questions on this concept first, then on its neighbors.
+            if coldCallEnabled {
+                Button {
+                    showColdCall = true
+                } label: {
+                    Label("Cold call me on this", systemImage: "mic.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .disabled(cards.isEmpty)
+            }
 
             if own.isPractice {
                 Text("Nothing here is due yet, so this is practice: your schedule won't change.")

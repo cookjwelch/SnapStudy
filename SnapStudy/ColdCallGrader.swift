@@ -129,12 +129,13 @@ enum ColdCallGrader {
         \(list.joined(separator: "\n"))
         """
 
-        for modelName in [CardGenerator.modelName, CardGenerator.backupModelName] {
+        // Only the main model with a short timeout: if it is slow, the raw card fronts are fine.
+        for modelName in [CardGenerator.modelName] {
             do {
                 let model = FirebaseAI.firebaseAI(backend: .googleAI()).generativeModel(
                     modelName: modelName,
                     generationConfig: GenerationConfig(responseMIMEType: "application/json", responseSchema: questionsSchema),
-                    requestOptions: RequestOptions(timeout: 15)
+                    requestOptions: RequestOptions(timeout: 10)
                 )
                 let response = try await model.generateContent(prompt)
                 guard let text = response.text else { continue }

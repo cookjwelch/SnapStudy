@@ -8,6 +8,8 @@ struct DeckDetailView: View {
     @State private var confirmDelete = false
     @State private var isDeleting = false
     @State private var deleteError: String?
+    @State private var showColdCall = false
+    @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// The three stage tiles sit in a row normally and stack at the largest text sizes.
@@ -58,6 +60,19 @@ struct DeckDetailView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.large)
                 .disabled(cards.isEmpty)
+
+                // Labs: a professor quizzes you out loud on this deck.
+                if coldCallEnabled {
+                    Button {
+                        showColdCall = true
+                    } label: {
+                        Label("Cold Call", systemImage: "mic.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .disabled(cards.isEmpty)
+                }
             }
 
             Section("Cards") {
@@ -98,6 +113,9 @@ struct DeckDetailView: View {
         }
         .fullScreenCover(item: $session) { session in
             ReviewView(session: session)
+        }
+        .sheet(isPresented: $showColdCall) {
+            ColdCallSetupView(title: deck.title, cards: cards)
         }
         .disabled(isDeleting)
         .overlay {
