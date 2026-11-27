@@ -206,4 +206,63 @@ final class DeckStore {
     private func conceptMapRef(_ uid: String) -> DocumentReference {
         userRef(uid).collection("conceptMaps").document("current")
     }
+
+    // MARK: - Demo data (debug builds only)
+
+    #if DEBUG
+    /// Saves the demo decks, their cards and their review history. A Firestore batch
+    /// holds at most 500 writes, so a new batch starts every 400 writes.
+    func saveDemoData(_ decks: [DemoData.SimulatedDeck]) async throws {
+        guard let uid else { throw StoreError.notSignedIn }
+        let user = userRef(uid)
+        var batch = db.batch()
+        var writes = 0
+        func count() async throws {
+            writes += 1
+            if writes >= 400 {
+                try await batch.commit()
+                batch = db.batch()
+                writes = 0
+            }
+        }
+
+        for simulated in decks {
+            let deckRef = user.collection("decks").document()
+            let deck = Deck(id: nil, title: simulated.title, createdAt: simulated.createdAt, sourcePageCount: 6)
+            try batch.setData(from: deck, forDocument: deckRef)
+            try await count()
+            for (card, reviews) in simulated.cards {
+                let cardRef = user.collection("cards").document()
+                var saved = card
+                saved.deckId = deckRef.documentID
+                try batch.setData(from: saved, forDocument: cardRef)
+                try await count()
+                for review in reviews {
+                    let log = ReviewLog(id: nil, cardId: cardRef.documentID, deckId: deckRef.documentID,
+                                        rating: review.rating.rawValue, date: review.date)
+                    try batch.setData(from: log, forDocument: user.collection("reviews").document())
+                    try await count()
+                }
+            }
+        }
+        if writes > 0 { try await batch.commit() }
+    }
+
+    /// Deletes decks with the given titles, their cards and their review logs.
+    func removeDemoData(titles: Set<String>) async throws {
+        guard let uid else { throw StoreError.notSignedIn }
+        for deck in decks where titles.contains(deck.title) {
+            guard let deckId = deck.id else { continue }
+            let logs = try await userRef(uid).collection("reviews").whereField("deckId", isEqualTo: deckId).getDocuments()
+            for chunk in stride(from: 0, to: logs.documents.count, by: 400) {
+                let batch = db.batch()
+                for document in logs.documents[chunk..<min(chunk + 400, logs.documents.count)] {
+                    batch.deleteDocument(document.reference)
+                }
+                try await batch.commit()
+            }
+            try await delete(deck)
+        }
+    }
+    #endif
 }

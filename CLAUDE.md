@@ -56,6 +56,8 @@ SnapStudy/
   Services/ConceptMastery.swift   Mastery per concept and its color level (pure, tested)
   Views/ConceptMapView.swift      Concept Map screen: load, build, error states (Labs)
   Views/ConceptMapCanvas.swift    Obsidian-style graph: Canvas drawing, zoom, pan, tap, drag
+  Services/DemoData.swift         DEBUG only: 3 MBA demo decks with simulated study history (tested)
+Demo/live-scan-slide.pdf          Printable slide to scan live in the demo (made by Demo/make_slide_pdf.swift)
   Views/ConceptMapDebugView.swift DEBUG only: fake 30-node graph to check the layout engine
   Views/ReviewView.swift          Flip-card review with Again/Hard/Good/Easy and FlashcardView
   Views/DocumentScannerView.swift VisionKit wrapper
@@ -67,6 +69,7 @@ SnapStudyTests/
   ForceLayoutTests.swift
   ConceptGraphCleanerTests.swift
   ConceptMasteryTests.swift
+  DemoDataTests.swift
 ```
 
 ## Data model

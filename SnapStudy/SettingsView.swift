@@ -30,6 +30,10 @@ struct SettingsView: View {
                 } footer: {
                     Text("Experimental features. When a feature is off, it is completely hidden.")
                 }
+
+                #if DEBUG
+                DemoDataSection()
+                #endif
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -41,3 +45,71 @@ struct SettingsView: View {
         }
     }
 }
+
+#if DEBUG
+/// Debug builds only: load or remove the three demo decks and their study history.
+/// Meant for a separate demo account.
+struct DemoDataSection: View {
+    @Environment(DeckStore.self) private var store
+    @State private var confirmLoad = false
+    @State private var isWorking = false
+    @State private var status: String?
+
+    private var demoLoaded: Bool {
+        store.decks.contains { DemoData.deckTitles.contains($0.title) }
+    }
+
+    var body: some View {
+        Section {
+            Button("Load demo data") { confirmLoad = true }
+                .disabled(isWorking || demoLoaded)
+            Button("Remove demo data", role: .destructive) {
+                Task { await remove() }
+            }
+            .disabled(isWorking || !demoLoaded)
+            if isWorking {
+                ProgressView()
+            }
+            if let status {
+                Text(status)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("Developer")
+        } footer: {
+            Text("Adds Corporate Finance, Marketing Strategy and Operations Management decks with three weeks of study history to the signed-in account. Use a separate demo account.")
+        }
+        .confirmationDialog("Add the three demo decks and their study history to this account?",
+                            isPresented: $confirmLoad, titleVisibility: .visible) {
+            Button("Load demo data") { Task { await load() } }
+        }
+    }
+
+    private func load() async {
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            let decks = DemoData.simulate()
+            try await store.saveDemoData(decks)
+            let reviews = decks.reduce(0) { $0 + $1.cards.reduce(0) { $0 + $1.reviews.count } }
+            status = "Loaded 3 decks, \(decks.reduce(0) { $0 + $1.cards.count }) cards and \(reviews) past reviews."
+        } catch {
+            print("😡 ERROR: \(error.localizedDescription) loading demo data")
+            status = "Couldn't load demo data: \(error.localizedDescription)"
+        }
+    }
+
+    private func remove() async {
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await store.removeDemoData(titles: DemoData.deckTitles)
+            status = "Removed the demo decks, their cards and their study history."
+        } catch {
+            print("😡 ERROR: \(error.localizedDescription) removing demo data")
+            status = "Couldn't remove demo data: \(error.localizedDescription)"
+        }
+    }
+}
+#endif
