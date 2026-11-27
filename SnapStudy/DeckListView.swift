@@ -5,6 +5,8 @@ struct ReviewSession: Identifiable {
     let id = UUID()
     let title: String
     let cards: [Card]
+    /// Practice quizzes cards without saving ratings, so schedules and stats don't change.
+    var isPractice = false
 }
 
 /// Home screen: today's due count plus every deck.

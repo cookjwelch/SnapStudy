@@ -35,7 +35,9 @@ SnapStudy/
   Services/ReviewStats.swift      Reviews per day for the Stats chart (pure function, no Firebase)
   Services/ReminderPlanner.swift  Plans daily reminders from card due dates (pure function, no Firebase)
   Services/ReminderService.swift  Local notifications: permission, schedule, clear
-  Services/TextRecognizer.swift   Vision OCR over page images, plus image prep helper
+  Services/TextRecognizer.swift   Page text: built-in PDF text or Vision OCR, plus image prep helper
+  Services/PDFPageRenderer.swift  PDFKit: PDF pages to images plus their built-in text (max 20)
+  Services/PagePlanner.swift      Picks diagram pages to send to Gemini as images (pure function)
   Services/CardGenerator.swift    Prompt, JSON schema and Gemini call that returns a GeneratedDeck
   Services/AuthService.swift      Email/password auth state
   Services/DeckStore.swift        Firestore listeners, queries (due cards, stage counts), writes
@@ -51,6 +53,7 @@ SnapStudyTests/
   SchedulerTests.swift
   ReviewStatsTests.swift
   ReminderPlannerTests.swift
+  PagePlannerTests.swift
 ```
 
 ## Data model
@@ -129,9 +132,9 @@ The starter code for week 1 and most of week 2 was written outside Xcode and has
 - [x] Accessibility checks with Dynamic Type and VoiceOver labels on the flashcard and rating buttons.
 
 ### Stretch (only if everything above is solid)
-- [ ] PDF import with fileImporter and PDFKit, using the same pipeline.
-- [ ] When a page has very little text (a diagram slide), send the image itself to Gemini instead of the OCR text.
-- [ ] Practice mode that quizzes all cards in a deck without changing their schedules.
+- [x] PDF import with fileImporter and PDFKit, using the same pipeline.
+- [x] When a page has very little text (a diagram slide), send the image itself to Gemini instead of the OCR text.
+- [x] Practice mode that quizzes all cards in a deck without changing their schedules.
 - [ ] A home screen widget showing cards due. This needs an App Group and shared storage, so it is harder than it looks.
 
 ### Demo prep

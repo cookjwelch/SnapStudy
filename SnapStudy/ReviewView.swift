@@ -43,6 +43,12 @@ struct ReviewView: View {
             if let card = queue.first {
                 ProgressView(value: Double(reviewedCount), total: Double(reviewedCount + queue.count))
 
+                if session.isPractice {
+                    Label("Practice: your schedule won't change", systemImage: "info.circle")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
                 Spacer()
 
                 FlashcardView(card: card, showAnswer: $showAnswer)
@@ -51,8 +57,14 @@ struct ReviewView: View {
                 Spacer()
 
                 if showAnswer {
-                    ratingButtons(for: card)
-                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    Group {
+                        if session.isPractice {
+                            practiceButtons(for: card)
+                        } else {
+                            ratingButtons(for: card)
+                        }
+                    }
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 } else {
                     Button {
                         showAnswer = true
@@ -63,11 +75,19 @@ struct ReviewView: View {
                     .controlSize(.large)
                 }
             } else if didLoad {
-                ContentUnavailableView(
-                    "Session complete",
-                    systemImage: "checkmark.seal.fill",
-                    description: Text("You reviewed \(reviewedCount) \(reviewedCount == 1 ? "card" : "cards"). Come back when more are due.")
-                )
+                if session.isPractice {
+                    ContentUnavailableView(
+                        "Practice done",
+                        systemImage: "checkmark.seal.fill",
+                        description: Text("You went through every card. Your schedule wasn't changed.")
+                    )
+                } else {
+                    ContentUnavailableView(
+                        "Session complete",
+                        systemImage: "checkmark.seal.fill",
+                        description: Text("You reviewed \(reviewedCount) \(reviewedCount == 1 ? "card" : "cards"). Come back when more are due.")
+                    )
+                }
                 Button("Done") { dismiss() }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
@@ -115,6 +135,31 @@ struct ReviewView: View {
         .accessibilityLabel("\(rating.label). Next review in \(interval == "10 min" ? "10 minutes" : interval).")
     }
 
+    /// Practice mode has just two choices, and neither one saves anything.
+    private func practiceButtons(for card: Card) -> some View {
+        HStack(spacing: 8) {
+            Button {
+                practice(card, gotIt: false)
+            } label: {
+                Text("Again").bold()
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .tint(.red)
+            .accessibilityLabel("Again. Show this card again later in practice.")
+
+            Button {
+                practice(card, gotIt: true)
+            } label: {
+                Text("Got It").bold()
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .tint(.green)
+        }
+        .buttonStyle(.bordered)
+    }
+
     private func rate(_ rating: Rating, _ card: Card) {
         let updated = store.record(rating, for: card)
         queue.removeFirst()
@@ -122,8 +167,21 @@ struct ReviewView: View {
             queue.append(updated)
         }
         reviewedCount += 1
+        resetToQuestion()
+    }
 
-        // Reset to the question side without playing the flip animation.
+    /// Like rate, but never calls the store: no schedule change and no review log.
+    private func practice(_ card: Card, gotIt: Bool) {
+        queue.removeFirst()
+        if !gotIt {
+            queue.append(card)
+        }
+        reviewedCount += 1
+        resetToQuestion()
+    }
+
+    /// Back to the question side without playing the flip animation.
+    private func resetToQuestion() {
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) { showAnswer = false }

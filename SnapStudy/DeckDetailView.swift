@@ -47,6 +47,17 @@ struct DeckDetailView: View {
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .disabled(due.isEmpty)
+
+                // Quiz every card, due or not, in random order. Nothing is saved.
+                Button {
+                    session = ReviewSession(title: "Practice: \(deck.title)", cards: cards.shuffled(), isPractice: true)
+                } label: {
+                    Text("Practice All Cards")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .disabled(cards.isEmpty)
             }
 
             Section("Cards") {
