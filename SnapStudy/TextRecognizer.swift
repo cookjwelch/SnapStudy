@@ -4,17 +4,27 @@ import Vision
 /// Reads text from page images using Apple's on-device Vision framework.
 enum TextRecognizer {
 
-    /// Returns all recognized text, with a marker between pages so the AI knows
-    /// where one page ends and the next begins.
-    static func recognizeText(in images: [UIImage]) async throws -> String {
-        var pages: [String] = []
-        for (index, image) in images.enumerated() {
-            let text = try await recognize(image.preparedForOCR())
-            if !text.isEmpty {
-                pages.append("--- Page \(index + 1) ---\n\(text)")
+    /// The text of each page, in order. A PDF page that already contains text
+    /// uses it directly; photos, scans and image-only PDFs go through OCR.
+    static func pageTexts(for pages: [ScannedPage]) async throws -> [String] {
+        var texts: [String] = []
+        for page in pages {
+            if let embedded = page.embeddedText {
+                texts.append(embedded)
+            } else {
+                texts.append(try await recognize(page.image.preparedForOCR()))
             }
         }
-        return pages.joined(separator: "\n\n")
+        return texts
+    }
+
+    /// Joins page texts with a marker between pages so the AI knows
+    /// where one page ends and the next begins. Empty pages are skipped.
+    static func combined(_ texts: [String]) -> String {
+        texts.enumerated()
+            .filter { !$0.element.isEmpty }
+            .map { "--- Page \($0.offset + 1) ---\n\($0.element)" }
+            .joined(separator: "\n\n")
     }
 
     private static func recognize(_ image: UIImage) async throws -> String {

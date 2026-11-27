@@ -1,9 +1,12 @@
 import SwiftUI
 import PhotosUI
+import UniformTypeIdentifiers
 
 struct ScannedPage: Identifiable {
     let id = UUID()
     let image: UIImage
+    /// Text built into a PDF page, if any. When present, OCR is skipped for this page.
+    var embeddedText: String? = nil
 }
 
 /// Scan or pick pages, read the text, generate cards, review them, then save.
@@ -23,11 +26,12 @@ struct NewDeckView: View {
     @State private var pages: [ScannedPage] = []
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var showScanner = false
+    @State private var showPDFImporter = false
     @State private var recognizedText = ""
     @State private var title = ""
     @State private var drafts: [DraftCard] = []
     @State private var isSaving = false
-    @State private var photoError: String?
+    @State private var importMessage: String?
 
     var body: some View {
         NavigationStack {
@@ -80,6 +84,10 @@ struct NewDeckView: View {
             guard !items.isEmpty else { return }
             Task { await loadPhotos(items) }
         }
+        // Opens the Files app picker, limited to PDFs.
+        .fileImporter(isPresented: $showPDFImporter, allowedContentTypes: [.pdf]) { result in
+            importPDF(result)
+        }
     }
 
     // MARK: - Collecting pages
@@ -127,8 +135,8 @@ struct NewDeckView: View {
                     .foregroundStyle(.secondary)
             }
 
-            if let photoError {
-                Text(photoError)
+            if let importMessage {
+                Text(importMessage)
                     .font(.footnote)
                     .foregroundStyle(.red)
                     .multilineTextAlignment(.center)
@@ -147,6 +155,14 @@ struct NewDeckView: View {
 
                 PhotosPicker(selection: $photoItems, maxSelectionCount: 10, matching: .images) {
                     Label("Choose Photos or Screenshots", systemImage: "photo.on.rectangle")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+
+                Button {
+                    showPDFImporter = true
+                } label: {
+                    Label("Import PDF", systemImage: "doc.richtext")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
@@ -221,7 +237,7 @@ struct NewDeckView: View {
     // MARK: - Actions
 
     private func loadPhotos(_ items: [PhotosPickerItem]) async {
-        photoError = nil
+        importMessage = nil
         var failed = 0
         for item in items {
             do {
@@ -238,17 +254,41 @@ struct NewDeckView: View {
             }
         }
         if failed > 0 {
-            photoError = failed == 1
+            importMessage = failed == 1
                 ? "Couldn't load one of the photos. Try picking it again."
                 : "Couldn't load \(failed) of the photos. Try picking them again."
         }
         photoItems = []
     }
 
+    private func importPDF(_ result: Result<URL, Error>) {
+        importMessage = nil
+        switch result {
+        case .success(let url):
+            // Files from the Files app need permission to be read, and it must be handed back.
+            let canAccess = url.startAccessingSecurityScopedResource()
+            defer { if canAccess { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let imported = try PDFPageRenderer.pages(from: url)
+                pages += imported.pages
+                if imported.wasTrimmed {
+                    importMessage = "Only the first \(PDFPageRenderer.maxPages) pages were added."
+                }
+            } catch {
+                print("😡 ERROR: \(error.localizedDescription) importing PDF \(url.lastPathComponent)")
+                importMessage = error.localizedDescription
+            }
+        case .failure(let error):
+            print("😡 ERROR: \(error.localizedDescription) choosing a PDF")
+            importMessage = "Couldn't open that file. Please try again."
+        }
+    }
+
     private func makeCards() async {
         phase = .reading
         do {
-            recognizedText = try await TextRecognizer.recognizeText(in: pages.map(\.image))
+            let texts = try await TextRecognizer.pageTexts(for: pages)
+            recognizedText = TextRecognizer.combined(texts)
             await generate()
         } catch {
             phase = .failed(error.localizedDescription)
