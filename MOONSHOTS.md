@@ -230,6 +230,7 @@ Tuned during A1 and A3. Keep these unless I say otherwise.
 - **Obsidian look.** Dots are colored by mastery (gray when unstudied), and dot size follows the number of connections, not cards: `5 + 2 * sqrt(links)`, capped at 14. Links are thin and light, with cross-course links dashed in the accent color.
 - **Labels.** Labels fade in as the dots spread apart on screen (pinch to see more). They are placed most connected first, and a label is skipped if it would overlap another label or any dot. Long names end in an ellipsis after 17 characters. The selected concept and its neighbors always get labels.
 - **Touch.** Taps, dot drags and panning share one drag gesture so a tap selects instantly. Double tap to reset runs alongside it.
+- **Merges stay within a deck.** Pass 2 merges duplicates only inside the same deck. When two courses cover the same idea, Pass 2 links them instead, and `ConceptGraphCleaner` turns any cross-deck merge it still receives into an "is the same idea as" link. (Merging across decks was erasing the cross-course links the demo depends on.)
 - **Optional for A5.** While dragging a dot, briefly let the layout move again so connected dots follow (Obsidian's live feel). Drop it if it misbehaves.
 
 ### Map screen

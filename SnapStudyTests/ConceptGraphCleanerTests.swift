@@ -27,14 +27,36 @@ struct ConceptGraphCleanerTests {
 
     // MARK: Merges
 
-    @Test func mergeKeepsIntoNameAndUnionsCardsAndDecks() {
+    @Test func mergeKeepsIntoNameAndUnionsCards() {
+        // Both concepts come from the same deck, so they really merge.
         let nodes = [node("k1", cards: ["a"], decks: ["d1"], name: "Keep Me"),
-                     node("k2", cards: ["a", "b"], decks: ["d2"], name: "Merged Away")]
+                     node("k2", cards: ["a", "b"], decks: ["d1"], name: "Merged Away")]
         let result = ConceptGraphCleaner.clean(nodes: nodes, merges: [ConceptMerge(into: "k1", from: ["k2"])], links: [])
         #expect(result.nodes.count == 1)
         #expect(result.nodes[0].name == "Keep Me")
         #expect(result.nodes[0].cardIds == ["a", "b"])
-        #expect(result.nodes[0].deckIds == ["d1", "d2"])
+        #expect(result.nodes[0].deckIds == ["d1"])
+    }
+
+    @Test func crossCourseMergeBecomesASameIdeaLink() {
+        // Finance and marketing both teach discounting: keep both, connect them.
+        let nodes = [node("k1", cards: ["a"], decks: ["finance"], name: "Discount Rate"),
+                     node("k2", cards: ["b"], decks: ["marketing"], name: "Discounting CLV")]
+        let result = ConceptGraphCleaner.clean(nodes: nodes, merges: [ConceptMerge(into: "k1", from: ["k2"])], links: [])
+        #expect(result.nodes.count == 2)
+        #expect(result.links == [ConceptLink(from: "k2", to: "k1", label: ConceptGraphCleaner.sameIdeaLabel)])
+        #expect(ConceptGraphCleaner.isCrossCourse(result.links[0], in: result.nodes))
+    }
+
+    @Test func mixedMergeMergesWithinDeckAndLinksAcrossDecks() {
+        let nodes = [node("k1", cards: ["a"], decks: ["finance"]),
+                     node("k2", cards: ["b"], decks: ["finance"]),
+                     node("k3", cards: ["c"], decks: ["operations"])]
+        let result = ConceptGraphCleaner.clean(nodes: nodes, merges: [ConceptMerge(into: "k1", from: ["k2", "k3"])], links: [])
+        #expect(result.nodes.map(\.id) == ["k1", "k3"])
+        #expect(result.nodes[0].cardIds == ["a", "b"])
+        #expect(result.links.count == 1)
+        #expect(result.links.first?.label == ConceptGraphCleaner.sameIdeaLabel)
     }
 
     @Test func mergesWithUnknownIdsOrLoopsAreIgnored() {

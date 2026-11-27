@@ -21,6 +21,8 @@ enum ConceptGraphCleaner {
     static let maxLinksPerNode = 6
     static let maxLinks = 200
     static let maxNodes = 120
+    /// Label for a cross-course merge that was turned into a link.
+    static let sameIdeaLabel = "is the same idea as"
 
     // MARK: - After Pass 1
 
@@ -69,8 +71,17 @@ enum ConceptGraphCleaner {
             while let next = parent[current] { current = next }
             return current
         }
+        //    Merges only happen within a deck. When the AI merges the same idea across
+        //    two different courses, it becomes a link instead, because those
+        //    cross-course connections are the most valuable part of the map.
+        let decksOf = Dictionary(uniqueKeysWithValues: nodes.map { ($0.id, Set($0.deckIds)) })
+        var sameIdeaLinks: [ConceptLink] = []
         for merge in merges where knownIds.contains(merge.into) {
-            for fromId in merge.from where knownIds.contains(fromId) {
+            for fromId in merge.from where knownIds.contains(fromId) && fromId != merge.into {
+                if (decksOf[fromId] ?? []).isDisjoint(with: decksOf[merge.into] ?? []) {
+                    sameIdeaLinks.append(ConceptLink(from: fromId, to: merge.into, label: sameIdeaLabel))
+                    continue
+                }
                 let fromRoot = root(fromId)
                 let intoRoot = root(merge.into)
                 if fromRoot != intoRoot { parent[fromRoot] = intoRoot }
@@ -110,9 +121,10 @@ enum ConceptGraphCleaner {
 
         // 3. Links: point them at merge roots, then drop unknown ids, self-links
         //    and duplicates (A to B and B to A count as the same link; the first wins).
+        //    Same-idea links from cross-course merges go first.
         var seenPairs = Set<[String]>()
         var candidates: [ConceptLink] = []
-        for link in links where knownIds.contains(link.from) && knownIds.contains(link.to) {
+        for link in sameIdeaLinks + links where knownIds.contains(link.from) && knownIds.contains(link.to) {
             let from = root(link.from)
             let to = root(link.to)
             guard from != to, keptIds.contains(from), keptIds.contains(to) else { continue }
