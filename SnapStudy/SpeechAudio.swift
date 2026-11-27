@@ -27,10 +27,17 @@ enum SpeechAudio {
     /// - `isStart`: fade in over a few milliseconds (the first piece of a line).
     /// - `isEnd`: drop the quiet noise after the last word, keep a short pause,
     ///   and fade out to silence (the last piece of a line).
-    static func cleaned(_ samples: [Float], sampleRate: Double, isStart: Bool, isEnd: Bool) -> [Float] {
+    /// - `keepIfNoWords`: what to do with an end piece that has no words in it.
+    ///   A whole line keeps it. The held-back tail of a streamed line, where the
+    ///   words already played, drops it, because then it is only noise.
+    static func cleaned(_ samples: [Float], sampleRate: Double, isStart: Bool, isEnd: Bool,
+                        keepIfNoWords: Bool = true) -> [Float] {
         var result = samples
         if isEnd {
-            result = Array(result.prefix(endOfSpeech(in: result, sampleRate: sampleRate)))
+            // A tail with no words keeps just enough to fade smoothly to silence.
+            let end = endOfSpeech(in: result, sampleRate: sampleRate)
+                ?? (keepIfNoWords ? result.count : min(result.count, Int(sampleRate * fadeOut)))
+            result = Array(result.prefix(end))
             applyFade(to: &result, length: Int(sampleRate * fadeOut), atEnd: true)
         }
         if isStart {
@@ -41,14 +48,13 @@ enum SpeechAudio {
 
     /// A pause this long separates the last word from noise after it.
     static let pauseBeforeNoise = 0.1
-    /// Sound after that pause only counts as a word if it is this long or this loud
-    /// (about -30 dB). Shorter, softer bursts are the static at the end of a clip.
-    static let shortestWord = 0.15
+    /// A sound only counts as a word if it gets this loud (about -30 dB). Words
+    /// peak well above that; the static at the end of a clip measured -34 to -39 dB.
     static let softestWordPeak: Float = 0.0316
 
-    /// Where to cut: shortly after the last real word. Quiet hiss, and a short soft
-    /// burst after a pause, are not words. A piece with no speech is kept as it is.
-    static func endOfSpeech(in samples: [Float], sampleRate: Double) -> Int {
+    /// Where to cut: shortly after the last real word. Quiet hiss, and soft static
+    /// after a pause, are not words. Nil when the piece has no words at all.
+    static func endOfSpeech(in samples: [Float], sampleRate: Double) -> Int? {
         let window = max(Int(sampleRate * 0.01), 1)
         let levels = stride(from: 0, to: samples.count, by: window).map { start -> Float in
             let end = min(start + window, samples.count)
@@ -68,10 +74,7 @@ enum SpeechAudio {
             }
         }
 
-        let isWord = { (sound: (first: Int, last: Int, peak: Float)) in
-            Double(sound.last - sound.first + 1) * 0.01 >= shortestWord || sound.peak >= softestWordPeak
-        }
-        guard let lastWord = sounds.last(where: isWord) else { return samples.count }
+        guard let lastWord = sounds.last(where: { $0.peak >= softestWordPeak }) else { return nil }
         let end = (lastWord.last + 1) * window
         return min(samples.count, end + Int(sampleRate * tailPadding))
     }

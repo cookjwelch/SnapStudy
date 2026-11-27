@@ -55,11 +55,21 @@ struct SpeechAudioTests {
     }
 
     @Test func aQuietFinalWordAfterAPauseIsKept() {
-        // A soft but real last word (200 ms long) must not be cut off.
+        // A quiet but real last word (about -27 dB) must not be cut off.
         let word = (0..<12_000).map { Float(sin(Double($0) * 0.2)) * 0.5 }
         let pause = [Float](repeating: 0, count: Int(rate * 0.15))
-        let softWord = (0..<Int(rate * 0.2)).map { Float(sin(Double($0) * 0.2)) * 0.03 }
+        let softWord = (0..<Int(rate * 0.2)).map { Float(sin(Double($0) * 0.2)) * 0.06 }
         let cleaned = SpeechAudio.cleaned(word + pause + softWord, sampleRate: rate, isStart: false, isEnd: true)
         #expect(cleaned.count >= word.count + pause.count + softWord.count - Int(rate * 0.01))
+    }
+
+    @Test func aStreamedTailWithNoWordsIsDropped() {
+        // The held-back end of a streamed line: the words already played, only static is left.
+        let staticOnly = (0..<Int(rate * 0.35)).map { $0.isMultiple(of: 2) ? Float(0.02) : Float(-0.02) }
+        let tail = SpeechAudio.cleaned(staticOnly, sampleRate: rate, isStart: false, isEnd: true, keepIfNoWords: false)
+        #expect(tail.count <= Int(rate * SpeechAudio.fadeOut))
+        #expect(tail.last == 0)
+        // A whole line is never dropped, even if it is quiet.
+        #expect(SpeechAudio.cleaned(staticOnly, sampleRate: rate, isStart: true, isEnd: true).count == staticOnly.count)
     }
 }

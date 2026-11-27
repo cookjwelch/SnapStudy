@@ -23,6 +23,8 @@ final class NaturalSpeechIO: SpeechIO {
     static let voiceName = "Charon"
     /// The model sends 16-bit PCM. 24 kHz is used when the reply doesn't say.
     nonisolated static let defaultSampleRate = 24_000.0
+    /// How much of a streamed line is held back until the stream ends.
+    static let streamHoldBack = 0.35
     /// After this many failed lines in a row, the iPhone voice takes over for good.
     static let failuresBeforeGivingUp = 2
 
@@ -156,36 +158,49 @@ final class NaturalSpeechIO: SpeechIO {
         return true
     }
 
-    /// Streams one line. Each piece plays as soon as the next one arrives, so the
-    /// last piece can still be trimmed and faded when the stream ends.
+    /// Streams one line. The newest 0.35 s is always held back, so when the stream
+    /// ends the whole ending (where the static is) can still be trimmed and faded.
     private func stream(_ text: String) async -> Bool {
         buffersPlaying = 0
         allScheduled = false
         let task = Task { () -> Bool in
-            var held: (samples: [Float], rate: Double)?
+            var held: [Float] = []
+            var rate = Self.defaultSampleRate
             var isFirst = true
+            var receivedAudio = false
             do {
                 for try await response in try model.generateContentStream(text) {
                     for part in response.candidates.first?.content.parts ?? [] {
                         guard let audio = part as? InlineDataPart, audio.mimeType.hasPrefix("audio/") else { continue }
-                        let rate = Self.sampleRate(from: audio.mimeType)
-                        if held == nil && isFirst && !rewire(for: rate) { return false }
-                        if let piece = held {
-                            schedule(SpeechAudio.cleaned(piece.samples, sampleRate: piece.rate, isStart: isFirst, isEnd: false),
-                                     sampleRate: piece.rate)
+                        if !receivedAudio {
+                            rate = Self.sampleRate(from: audio.mimeType)
+                            guard rewire(for: rate) else { return false }
+                            receivedAudio = true
+                        }
+                        if stopRequested { return true }
+                        held += SpeechAudio.samples(fromPCM16: audio.data)
+                        // Play everything older than the held-back window.
+                        let holdBack = Int(rate * Self.streamHoldBack)
+                        if held.count > holdBack {
+                            let ready = Array(held.prefix(held.count - holdBack))
+                            held.removeFirst(ready.count)
+                            schedule(SpeechAudio.cleaned(ready, sampleRate: rate, isStart: isFirst, isEnd: false),
+                                     sampleRate: rate)
                             isFirst = false
                         }
-                        held = (SpeechAudio.samples(fromPCM16: audio.data), rate)
                     }
                 }
             } catch {
                 print("😡 ERROR: \(error) streaming natural voice audio")
                 // Keep whatever already played. With no audio at all, the iPhone voice takes over.
-                if held == nil && isFirst { return false }
+                if !receivedAudio { return false }
             }
-            guard let piece = held else { return !isFirst }
-            schedule(SpeechAudio.cleaned(piece.samples, sampleRate: piece.rate, isStart: isFirst, isEnd: true),
-                     sampleRate: piece.rate)
+            guard receivedAudio else { return false }
+            // After a stop, the held-back tail must not play at the start of the next line.
+            if stopRequested || Task.isCancelled { return true }
+            // If words already played, a held-back tail with no words is only noise.
+            schedule(SpeechAudio.cleaned(held, sampleRate: rate, isStart: isFirst, isEnd: true, keepIfNoWords: isFirst),
+                     sampleRate: rate)
             return true
         }
         streamTask = task
@@ -351,7 +366,7 @@ extension NaturalSpeechIO {
                 "Transcribe this audio exactly. Output only the words spoken.")
             let speech = Double(pcm.count / 2) / rate
             let samples = SpeechAudio.samples(fromPCM16: pcm)
-            let kept = SpeechAudio.endOfSpeech(in: samples, sampleRate: rate)
+            let kept = SpeechAudio.endOfSpeech(in: samples, sampleRate: rate) ?? samples.count
             let trimmed = Double(samples.count - kept) / rate
             let one = { (value: Double) in value.formatted(.number.precision(.fractionLength(1))) }
             return """
