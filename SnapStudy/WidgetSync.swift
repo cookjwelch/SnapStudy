@@ -37,11 +37,10 @@ extension StudySnapshot {
 enum WidgetSync {
     /// Writes a fresh snapshot to the App Group storage and asks the widgets to redraw.
     static func write(decks: [Deck], cards: [Card]) {
-        let shared = SharedDefaults.shared
-        let previous = StudySnapshot.load(from: shared)
-        let pending = Set(PendingRatingQueue(defaults: shared).all().map(\.cardId))
+        let previous = StudySnapshot.load(from: AppGroup.snapshotFile)
+        let pending = Set(PendingRatingQueue(file: AppGroup.queueFile).all().map(\.cardId))
         StudySnapshot.make(decks: decks, cards: cards, revealedCardId: previous?.revealedCardId,
-                           pendingCardIds: pending).save(to: shared)
+                           pendingCardIds: pending).save(to: AppGroup.snapshotFile)
         WidgetCenter.shared.reloadAllTimelines()
 
         // When decks are added, renamed or deleted, teach Siri the new names.
@@ -56,7 +55,7 @@ enum WidgetSync {
 
     /// Removes the snapshot, for example after signing out, so no one else's cards show.
     static func clear() {
-        StudySnapshot.clear(from: SharedDefaults.shared)
+        StudySnapshot.clear(file: AppGroup.snapshotFile)
         WidgetCenter.shared.reloadAllTimelines()
     }
 }

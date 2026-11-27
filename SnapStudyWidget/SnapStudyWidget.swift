@@ -54,7 +54,7 @@ struct StudyProvider: TimelineProvider {
     }
 
     private func currentEntry() -> StudyEntry {
-        StudyEntry(date: .now, snapshot: StudySnapshot.load(from: AppGroup.defaults),
+        StudyEntry(date: .now, snapshot: StudySnapshot.load(from: AppGroup.snapshotFile),
                    interactive: AppGroup.siriAndWidgetsEnabled)
     }
 }

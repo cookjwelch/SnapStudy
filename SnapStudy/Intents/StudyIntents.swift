@@ -18,7 +18,7 @@ struct StartReviewIntent: AppIntent {
             return .result(dialog: "\(IntentReplies.flagOff)")
         }
         // Read the count fresh from the snapshot, in case the deck parameter is old.
-        let snapshot = StudySnapshot.load(from: AppGroup.defaults)
+        let snapshot = StudySnapshot.load(from: AppGroup.snapshotFile)
         let due = deck.map { picked in snapshot?.decks.first { $0.id == picked.id }?.dueCount ?? picked.dueCount }
             ?? snapshot?.dueCount ?? 0
 
@@ -42,7 +42,7 @@ struct DueCountIntent: AppIntent {
         guard IntentReplies.isEnabled else {
             return .result(dialog: "\(IntentReplies.flagOff)", view: DueCountSnippet(decks: []))
         }
-        let snapshot = StudySnapshot.load(from: AppGroup.defaults)
+        let snapshot = StudySnapshot.load(from: AppGroup.snapshotFile)
         return .result(dialog: "\(IntentReplies.dueCount(snapshot))",
                        view: DueCountSnippet(decks: snapshot?.decks ?? []))
     }

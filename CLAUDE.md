@@ -111,7 +111,7 @@ users/{uid}/reviews/{reviewId} cardId, deckId, rating, date, source (one per rat
 users/{uid}/conceptMaps/current  one ConceptMap document (Labs: Concept Map)
 ```
 
-The App Group `group.com.cook.SnapStudy` holds what the widget and intents need: the mirrored Labs flags, the `StudySnapshot` (due count and next 10 due cards) and the queue of ratings given on the widget. The app drains that queue at launch and on foreground, logging each with `source: "widget"`.
+The App Group `group.com.cook.SnapStudy` holds what the widget and intents need: the mirrored Labs flags (UserDefaults), and two JSON files in the group folder: `StudySnapshot.json` (due count and next 10 due cards) and `PendingRatings.json` (ratings given on the widget). Files, not UserDefaults, because UserDefaults reaches disk a few seconds late and the widget then redraws one tap behind. The app drains that queue at launch and on foreground, logging each with `source: "widget"`.
 
 Cards are stored flat under the user (not nested under decks) so "due today across all decks" stays a simple query. DeckStore keeps everything in memory with real-time snapshot listeners and filters locally. Data per user is small, so this is fine.
 

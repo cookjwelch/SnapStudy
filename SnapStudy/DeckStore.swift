@@ -128,7 +128,7 @@ final class DeckStore {
     /// them from the queue. Runs at launch and each time the app comes back.
     func drainPendingRatings() {
         guard hasLoadedCards else { return }
-        let queue = PendingRatingQueue(defaults: SharedDefaults.shared)
+        let queue = PendingRatingQueue(file: AppGroup.queueFile)
         let entries = queue.all()
         guard !entries.isEmpty else { return }
         let existing = Set(cards.compactMap(\.id))

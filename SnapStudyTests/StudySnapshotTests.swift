@@ -51,20 +51,16 @@ struct StudySnapshotTests {
     }
 
     @Test func snapshotSurvivesSavingAndLoading() {
-        let name = "StudySnapshotTests.\(UUID().uuidString)"
-        guard let defaults = UserDefaults(suiteName: name) else {
-            Issue.record("Could not create test UserDefaults")
-            return
-        }
-        defer { defaults.removePersistentDomain(forName: name) }
+        let file = FileManager.default.temporaryDirectory.appending(path: "snapshot-\(UUID().uuidString).json")
+        defer { StudySnapshot.clear(file: file) }
         let snapshot = StudySnapshot.make(decks: [deck("fi", "Fixed Income")],
                                           cards: [card("a", deck: "fi", dueInHours: -1)], now: now)
-        snapshot.save(to: defaults)
-        let loaded = StudySnapshot.load(from: defaults)
+        snapshot.save(to: file)
+        let loaded = StudySnapshot.load(from: file)
         #expect(loaded?.dueCount == 1)
         #expect(loaded?.nextDue.first?.id == "a")
-        StudySnapshot.clear(from: defaults)
-        #expect(StudySnapshot.load(from: defaults) == nil)
+        StudySnapshot.clear(file: file)
+        #expect(StudySnapshot.load(from: file) == nil)
     }
 }
 
@@ -119,11 +115,9 @@ struct WidgetSnapshotChangeTests {
 struct PendingRatingQueueTests {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    func makeQueue() -> (PendingRatingQueue, UserDefaults)? {
-        let name = "PendingRatingQueueTests.\(UUID().uuidString)"
-        guard let defaults = UserDefaults(suiteName: name) else { return nil }
-        defaults.removePersistentDomain(forName: name)
-        return (PendingRatingQueue(defaults: defaults), defaults)
+    func makeQueue() -> (PendingRatingQueue, URL)? {
+        let file = FileManager.default.temporaryDirectory.appending(path: "queue-\(UUID().uuidString).json")
+        return (PendingRatingQueue(file: file), file)
     }
 
     func rating(_ cardId: String, _ value: Int = 4, secondsAgo: Double) -> PendingRating {
@@ -132,7 +126,7 @@ struct PendingRatingQueueTests {
 
     @Test func appendReadAndClear() {
         guard let (queue, _) = makeQueue() else {
-            Issue.record("Could not create test UserDefaults")
+            Issue.record("Could not create the test queue")
             return
         }
         #expect(queue.all().isEmpty)
@@ -145,7 +139,7 @@ struct PendingRatingQueueTests {
 
     @Test func removingHandledEntriesKeepsNewOnes() {
         guard let (queue, _) = makeQueue() else {
-            Issue.record("Could not create test UserDefaults")
+            Issue.record("Could not create the test queue")
             return
         }
         queue.append(rating("a", secondsAgo: 10))

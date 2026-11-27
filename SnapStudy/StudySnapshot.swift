@@ -8,6 +8,22 @@ nonisolated enum AppGroup {
     /// The Labs flag for Siri and the interactive widget. The app copies it here.
     static let siriAndWidgetsFlag = "labs.siriAndWidgets"
 
+    /// The shared folder the app and the widget both can read and write.
+    static var folder: URL? {
+        guard let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier) else {
+            print("😡 ERROR: Could not open the App Group folder \(identifier)")
+            return nil
+        }
+        return url
+    }
+
+    /// The widget's data lives in files, not UserDefaults: a file is on disk the
+    /// moment it is written, so the widget always redraws with the latest state.
+    /// (UserDefaults writes to disk a few seconds later, which made the widget
+    /// show the state from one tap earlier.)
+    static var snapshotFile: URL? { folder?.appending(path: "StudySnapshot.json") }
+    static var queueFile: URL? { folder?.appending(path: "PendingRatings.json") }
+
     /// True when the interactive widget and Siri features are turned on in Labs.
     static var siriAndWidgetsEnabled: Bool {
         defaults?.bool(forKey: siriAndWidgetsFlag) ?? false
@@ -48,32 +64,38 @@ nonisolated struct StudySnapshot: Codable {
     var decks: [DeckSummary]
     var revealedCardId: String?     // widget flip state
 
-    static let storageKey = "widget.studySnapshot"
     static let maxCards = 10
     static let maxTextLength = 140
 
     /// The saved snapshot, or nil if there isn't one yet.
-    static func load(from defaults: UserDefaults?) -> StudySnapshot? {
-        guard let data = defaults?.data(forKey: storageKey) else { return nil }
+    static func load(from file: URL?) -> StudySnapshot? {
+        guard let file, FileManager.default.fileExists(atPath: file.path()) else { return nil }
         do {
-            return try JSONDecoder().decode(StudySnapshot.self, from: data)
+            return try JSONDecoder().decode(StudySnapshot.self, from: Data(contentsOf: file))
         } catch {
             print("😡 ERROR: \(error.localizedDescription) reading the widget snapshot")
             return nil
         }
     }
 
-    func save(to defaults: UserDefaults?) {
-        guard let defaults else { return }
+    /// Saves in one step (written to a temporary file, then swapped in), so a
+    /// reader never sees half a file.
+    func save(to file: URL?) {
+        guard let file else { return }
         do {
-            defaults.set(try JSONEncoder().encode(self), forKey: Self.storageKey)
+            try JSONEncoder().encode(self).write(to: file, options: .atomic)
         } catch {
             print("😡 ERROR: \(error.localizedDescription) saving the widget snapshot")
         }
     }
 
-    static func clear(from defaults: UserDefaults?) {
-        defaults?.removeObject(forKey: storageKey)
+    static func clear(file: URL?) {
+        guard let file, FileManager.default.fileExists(atPath: file.path()) else { return }
+        do {
+            try FileManager.default.removeItem(at: file)
+        } catch {
+            print("😡 ERROR: \(error.localizedDescription) clearing the widget snapshot")
+        }
     }
 
     /// The widget flipped this card to show its answer. Only the card on top can flip.
@@ -112,16 +134,15 @@ nonisolated struct PendingRating: Codable, Hashable {
     var ratedAt: Date
 }
 
-/// The ratings the widget has queued up. The widget appends, and the app reads,
+/// The ratings the widget has queued up, in a file in the App Group folder. The widget appends, and the app reads,
 /// applies and then removes what it handled. Pure logic, unit tested.
 nonisolated struct PendingRatingQueue {
-    static let storageKey = "widget.pendingRatings"
-    let defaults: UserDefaults?
+    let file: URL?
 
     func all() -> [PendingRating] {
-        guard let data = defaults?.data(forKey: Self.storageKey) else { return [] }
+        guard let file, FileManager.default.fileExists(atPath: file.path()) else { return [] }
         do {
-            return try JSONDecoder().decode([PendingRating].self, from: data)
+            return try JSONDecoder().decode([PendingRating].self, from: Data(contentsOf: file))
         } catch {
             print("😡 ERROR: \(error.localizedDescription) reading the widget ratings queue")
             return []
@@ -143,7 +164,7 @@ nonisolated struct PendingRatingQueue {
     }
 
     func clear() {
-        defaults?.removeObject(forKey: Self.storageKey)
+        write([])
     }
 
     /// The entries to apply, oldest first: one per card (the earliest), and only
@@ -156,13 +177,13 @@ nonisolated struct PendingRatingQueue {
     }
 
     private func write(_ entries: [PendingRating]) {
-        guard let defaults else { return }
-        if entries.isEmpty {
-            defaults.removeObject(forKey: Self.storageKey)
-            return
-        }
+        guard let file else { return }
         do {
-            defaults.set(try JSONEncoder().encode(entries), forKey: Self.storageKey)
+            if entries.isEmpty {
+                if FileManager.default.fileExists(atPath: file.path()) { try FileManager.default.removeItem(at: file) }
+            } else {
+                try JSONEncoder().encode(entries).write(to: file, options: .atomic)
+            }
         } catch {
             print("😡 ERROR: \(error.localizedDescription) saving the widget ratings queue")
         }

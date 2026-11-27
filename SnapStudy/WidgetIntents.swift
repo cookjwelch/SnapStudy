@@ -21,11 +21,10 @@ struct RevealAnswerIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        let defaults = AppGroup.defaults
-        guard AppGroup.siriAndWidgetsEnabled, let snapshot = StudySnapshot.load(from: defaults) else {
+        guard AppGroup.siriAndWidgetsEnabled, let snapshot = StudySnapshot.load(from: AppGroup.snapshotFile) else {
             return .result()
         }
-        snapshot.revealing(cardId).save(to: defaults)
+        snapshot.revealing(cardId).save(to: AppGroup.snapshotFile)
         return .result()
     }
 }
@@ -50,12 +49,11 @@ struct RateWidgetCardIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        let defaults = AppGroup.defaults
-        guard AppGroup.siriAndWidgetsEnabled, let snapshot = StudySnapshot.load(from: defaults) else {
+        guard AppGroup.siriAndWidgetsEnabled, let snapshot = StudySnapshot.load(from: AppGroup.snapshotFile) else {
             return .result()
         }
-        PendingRatingQueue(defaults: defaults).append(PendingRating(cardId: cardId, rating: rating, ratedAt: .now))
-        snapshot.removing(cardId).save(to: defaults)
+        PendingRatingQueue(file: AppGroup.queueFile).append(PendingRating(cardId: cardId, rating: rating, ratedAt: .now))
+        snapshot.removing(cardId).save(to: AppGroup.snapshotFile)
         return .result()
     }
 }

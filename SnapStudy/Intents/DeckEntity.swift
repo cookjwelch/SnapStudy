@@ -23,7 +23,7 @@ struct DeckEntity: AppEntity {
 /// Finds decks in the snapshot the app shares through the App Group.
 struct DeckQuery: EntityStringQuery {
     private var decks: [DeckSummary] {
-        StudySnapshot.load(from: AppGroup.defaults)?.decks ?? []
+        StudySnapshot.load(from: AppGroup.snapshotFile)?.decks ?? []
     }
 
     func entities(for identifiers: [DeckEntity.ID]) async throws -> [DeckEntity] {
