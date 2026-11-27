@@ -94,4 +94,13 @@ struct SpeechAudioTests {
         let word = (0..<12_000).map { Float(sin(Double($0) * 0.2)) * 0.5 }
         #expect(SpeechAudio.withoutTrailingBurst(word, sampleRate: rate).count == word.count)
     }
+
+    @Test func aBurstWithAQuietMomentInsideIsStillCut() {
+        let word = (0..<12_000).map { Float(sin(Double($0) * 0.2)) * 0.5 }
+        let silence = [Float](repeating: 0.0005, count: Int(rate * 0.2))
+        let loud = (0..<Int(rate * 0.08)).map { $0.isMultiple(of: 2) ? Float(0.4) : Float(-0.4) }
+        let gap = [Float](repeating: 0, count: Int(rate * 0.02))
+        let cleaned = SpeechAudio.cleaned(word + silence + loud + gap + loud, sampleRate: rate, isStart: true, isEnd: true)
+        #expect(cleaned.count <= word.count + Int(rate * SpeechAudio.tailPadding))
+    }
 }

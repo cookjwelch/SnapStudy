@@ -387,8 +387,9 @@ extension NaturalSpeechIO {
             let raw = SpeechAudio.samples(fromPCM16: audio.data)
             let played = SpeechAudio.cleaned(raw, sampleRate: audio.sampleRate, isStart: true, isEnd: true)
             let rate = audio.sampleRate
+            let burstCut = Double(raw.count - SpeechAudio.withoutTrailingBurst(raw, sampleRate: rate).count) / rate
             report.append("""
-            \(number + 1). \(number < 3 ? "Response" : "Question"), \(String(format: "%.1f", Double(raw.count) / rate)) s
+            \(number + 1). \(number < 3 ? "Response" : "Question"), \(String(format: "%.1f", Double(raw.count) / rate)) s, burst cut \(String(format: "%.2f", burstCut)) s
             raw start: \(levels(raw, fromStart: true, sampleRate: rate))
             raw end: \(levels(raw, fromStart: false, sampleRate: rate))
             played end: \(levels(played, fromStart: false, sampleRate: rate))
