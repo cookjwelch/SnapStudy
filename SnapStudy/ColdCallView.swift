@@ -14,6 +14,7 @@ struct ColdCallSetupView: View {
     @AppStorage(LabsKey.coldCallTone) private var tone: ColdCallTone = .supportive
     @AppStorage(LabsKey.coldCallHoldToTalk) private var holdToTalk = false
     @AppStorage(LabsKey.coldCallUpdatesSchedule) private var updatesSchedule = true
+    @AppStorage(LabsKey.coldCallNaturalVoice) private var naturalVoice = false
     @State private var session: ColdCallSession?
 
     var body: some View {
@@ -49,7 +50,8 @@ struct ColdCallSetupView: View {
                     session = ColdCallSession(title: title, cards: cards, extraCards: extraCards,
                                               concept: concept, length: length, tone: tone,
                                               holdToTalk: holdToTalk, updatesSchedule: updatesSchedule,
-                                              store: store, speech: SystemSpeechIO())
+                                              store: store,
+                                              speech: naturalVoice ? LiveSpeechIO() : SystemSpeechIO())
                 } label: {
                     Text("Start cold call").font(.headline).frame(maxWidth: .infinity)
                 }

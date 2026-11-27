@@ -5,6 +5,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(LabsKey.conceptMap) private var conceptMapEnabled = false
     @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
+    @AppStorage(LabsKey.coldCallNaturalVoice) private var naturalVoiceEnabled = false
 
     var body: some View {
         NavigationStack {
@@ -32,6 +33,16 @@ struct SettingsView: View {
                             Text("A professor quizzes you out loud and grades your answer.")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
+                        }
+                    }
+                    if coldCallEnabled {
+                        Toggle(isOn: $naturalVoiceEnabled) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Natural voice (experimental)")
+                                Text("The professor speaks with Gemini's live voice. Needs Wi-Fi, and falls back to the iPhone voice.")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
                     #if DEBUG
