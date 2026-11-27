@@ -18,15 +18,6 @@ enum TextRecognizer {
         return texts
     }
 
-    /// Joins page texts with a marker between pages so the AI knows
-    /// where one page ends and the next begins. Empty pages are skipped.
-    static func combined(_ texts: [String]) -> String {
-        texts.enumerated()
-            .filter { !$0.element.isEmpty }
-            .map { "--- Page \($0.offset + 1) ---\n\($0.element)" }
-            .joined(separator: "\n\n")
-    }
-
     private static func recognize(_ image: UIImage) async throws -> String {
         guard let cgImage = image.cgImage else { return "" }
 

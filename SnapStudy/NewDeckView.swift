@@ -28,6 +28,8 @@ struct NewDeckView: View {
     @State private var showScanner = false
     @State private var showPDFImporter = false
     @State private var recognizedText = ""
+    /// Pages that are mostly diagrams, sent to the AI as pictures (kept for Regenerate).
+    @State private var diagramImages: [UIImage] = []
     @State private var title = ""
     @State private var drafts: [DraftCard] = []
     @State private var isSaving = false
@@ -288,7 +290,10 @@ struct NewDeckView: View {
         phase = .reading
         do {
             let texts = try await TextRecognizer.pageTexts(for: pages)
-            recognizedText = TextRecognizer.combined(texts)
+            // Text-heavy pages go as text; mostly-diagram pages go as pictures.
+            let plan = PagePlanner.plan(pageTexts: texts)
+            recognizedText = plan.textMaterial
+            diagramImages = plan.imagePageIndexes.map { pages[$0].image }
             await generate()
         } catch {
             phase = .failed(error.localizedDescription)
@@ -298,7 +303,7 @@ struct NewDeckView: View {
     private func generate() async {
         phase = .generating
         do {
-            let deck = try await CardGenerator.generate(from: recognizedText)
+            let deck = try await CardGenerator.generate(from: recognizedText, images: diagramImages)
             if title.isEmpty { title = deck.title }
             drafts = deck.cards
             phase = .reviewing

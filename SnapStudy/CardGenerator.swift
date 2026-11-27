@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import FirebaseAILogic
 
 enum GenerationError: LocalizedError {
@@ -63,11 +64,21 @@ enum CardGenerator {
         )
     }
 
-    static func generate(from text: String, maxCards: Int = 12) async throws -> GeneratedDeck {
+    /// - Parameters:
+    ///   - text: the text of the pages (from OCR or the PDF itself).
+    ///   - images: diagram pages to send as pictures, chosen by PagePlanner.
+    static func generate(from text: String, images: [UIImage] = [], maxCards: Int = 12) async throws -> GeneratedDeck {
         let source = String(text.prefix(maxInputCharacters))
-        guard source.trimmingCharacters(in: .whitespacesAndNewlines).count > 40 else {
+        // With diagram images attached, the AI can work even when there is little text.
+        guard !images.isEmpty || source.trimmingCharacters(in: .whitespacesAndNewlines).count > 40 else {
             throw GenerationError.notEnoughText
         }
+
+        let imageRule = images.isEmpty ? "" : """
+
+        - Some pages are attached as images because they are mostly diagrams, charts or figures. \
+        Read them and make cards from what they show too.
+        """
 
         let prompt = """
         You are making study flashcards for a graduate business student from their scanned \
@@ -80,17 +91,29 @@ enum CardGenerator {
         - Prefer questions that require understanding over trivia.
         - Use only information found in the text. Do not add outside facts.
         - Silently fix obvious OCR errors. Skip page numbers, headers, logistics, and slide decoration.
-        - "title" is a short deck title of 2 to 6 words describing the topic.
+        - "title" is a short deck title of 2 to 6 words describing the topic.\(imageRule)
 
         Material:
         \(source)
         """
 
+        // The prompt and any diagram images travel together in one request.
+        // Images are shrunk and compressed first to keep the request fast.
+        var parts: [any Part] = [TextPart(prompt)]
+        for image in images {
+            guard let jpeg = image.preparedForOCR(maxDimension: 1024).jpegData(compressionQuality: 0.7) else {
+                print("😡 ERROR: Could not compress a diagram page to JPEG, skipping it")
+                continue
+            }
+            parts.append(InlineDataPart(data: jpeg, mimeType: "image/jpeg"))
+        }
+        let request = [ModelContent(parts: parts)]
+
         // One retry covers a malformed response or an overloaded main model.
         var lastError: Error = GenerationError.badResponse
         for (model, name) in zip(models, [modelName, backupModelName]) {
             do {
-                let response = try await model.generateContent(prompt)
+                let response = try await model.generateContent(request)
                 guard let json = response.text, let data = json.data(using: .utf8) else {
                     throw GenerationError.badResponse
                 }
