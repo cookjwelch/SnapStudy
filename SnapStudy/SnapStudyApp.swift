@@ -38,6 +38,9 @@ struct RootView: View {
     @Environment(DeckStore.self) private var store
     @AppStorage(ReminderSettings.enabledKey) private var remindersOn = false
     @AppStorage(ReminderSettings.minutesKey) private var reminderMinutes = ReminderSettings.defaultMinutes
+    @AppStorage(LabsKey.siriAndWidgets) private var siriAndWidgetsEnabled = false
+    @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
+    @AppStorage(LabsKey.conceptMap) private var conceptMapEnabled = false
 
     /// Everything the reminders depend on. When any of it changes, they get rescheduled.
     private struct ReminderInputs: Equatable {
@@ -65,6 +68,11 @@ struct RootView: View {
         // signing out, or the reminder settings change the inputs.
         .task(id: ReminderInputs(isOn: remindersOn, minutes: reminderMinutes, dueDates: store.cards.map(\.dueDate))) {
             await updateReminders()
+        }
+        // The widget and intents can't see these settings, so copy them to the
+        // shared App Group storage at launch and whenever one changes.
+        .onChange(of: [siriAndWidgetsEnabled, coldCallEnabled, conceptMapEnabled], initial: true) {
+            SharedDefaults.mirrorLabsFlags()
         }
     }
 

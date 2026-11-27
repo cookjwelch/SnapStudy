@@ -6,6 +6,7 @@ struct SettingsView: View {
     @AppStorage(LabsKey.conceptMap) private var conceptMapEnabled = false
     @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
     @AppStorage(LabsKey.coldCallNaturalVoice) private var naturalVoiceEnabled = false
+    @AppStorage(LabsKey.siriAndWidgets) private var siriAndWidgetsEnabled = false
 
     var body: some View {
         NavigationStack {
@@ -55,6 +56,14 @@ struct SettingsView: View {
                         }
                     }
                     #endif
+                    Toggle(isOn: $siriAndWidgetsEnabled) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Siri and Widgets")
+                            Text("Start studying with Siri, Shortcuts and Spotlight, and answer cards from the home screen.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 } header: {
                     Text("Labs")
                 } footer: {
