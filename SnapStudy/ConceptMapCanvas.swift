@@ -94,6 +94,7 @@ struct ConceptMapCanvas: View {
         }
         .accessibilityElement()
         .accessibilityLabel("Concept map with \(map.nodes.count) concepts and \(map.links.count) connections")
+        .accessibilityHint("Switch to List at the top to browse concepts with VoiceOver.")
     }
 
     // MARK: - Camera
@@ -111,25 +112,31 @@ struct ConceptMapCanvas: View {
         return box.isNull ? CGRect(origin: .zero, size: layout.size) : box
     }
 
-    private func scale(for size: CGSize) -> CGFloat {
+    /// Where the camera is for one screen size: worked out once, then reused for
+    /// every point, so drawing a 120-concept map doesn't re-measure it hundreds of times.
+    private struct Camera {
+        let scale: CGFloat
+        let center: CGPoint
+        let size: CGSize
+        let pan: CGSize
+
+        func toScreen(_ point: CGPoint) -> CGPoint {
+            CGPoint(x: size.width / 2 + (point.x - center.x) * scale + pan.width,
+                    y: size.height / 2 + (point.y - center.y) * scale + pan.height)
+        }
+
+        func toWorld(_ point: CGPoint) -> CGPoint {
+            CGPoint(x: (point.x - size.width / 2 - pan.width) / scale + center.x,
+                    y: (point.y - size.height / 2 - pan.height) / scale + center.y)
+        }
+    }
+
+    private func camera(for size: CGSize) -> Camera {
         let box = contentBounds
         let fit = min((size.width - 2 * Self.fitMargin.width) / max(box.width, 1),
                       (size.height - 2 * Self.fitMargin.height) / max(box.height, 1))
-        return max(fit, 0.05) * zoom
-    }
-
-    private func toScreen(_ point: CGPoint, size: CGSize) -> CGPoint {
-        let s = scale(for: size)
-        let center = CGPoint(x: contentBounds.midX, y: contentBounds.midY)
-        return CGPoint(x: size.width / 2 + (point.x - center.x) * s + pan.width,
-                       y: size.height / 2 + (point.y - center.y) * s + pan.height)
-    }
-
-    private func toWorld(_ point: CGPoint, size: CGSize) -> CGPoint {
-        let s = scale(for: size)
-        let center = CGPoint(x: contentBounds.midX, y: contentBounds.midY)
-        return CGPoint(x: (point.x - size.width / 2 - pan.width) / s + center.x,
-                       y: (point.y - size.height / 2 - pan.height) / s + center.y)
+        return Camera(scale: max(fit, 0.05) * zoom, center: CGPoint(x: box.midX, y: box.midY),
+                      size: size, pan: pan)
     }
 
     private func resetCamera() {
@@ -141,11 +148,12 @@ struct ConceptMapCanvas: View {
 
     /// The dot under a touch, with a little extra room so small dots are easy to hit.
     private func hitTest(_ location: CGPoint, size: CGSize) -> Int? {
-        let s = scale(for: size)
+        let cam = camera(for: size)
+        let s = cam.scale
         var best: (index: Int, distance: CGFloat)?
         for (index, node) in layout.nodes.enumerated()
         where ConceptMapQueries.isVisible(map.nodes[index], deckFilter: deckFilter) {
-            let center = toScreen(node.position, size: size)
+            let center = cam.toScreen(node.position)
             let distance = hypot(center.x - location.x, center.y - location.y)
             let reach = max(node.radius * s, 4) + 12
             if distance <= reach, distance < (best?.distance ?? .infinity) {
@@ -174,7 +182,7 @@ struct ConceptMapCanvas: View {
                 }
                 if let index = draggedIndex {
                     // Dragging a dot moves it and pins it in place.
-                    layout.nodes[index].position = toWorld(value.location, size: size)
+                    layout.nodes[index].position = camera(for: size).toWorld(value.location)
                     layout.nodes[index].pinned = true
                 } else if let start = panAtGestureStart {
                     pan = CGSize(width: start.width + value.translation.width,
@@ -212,7 +220,8 @@ struct ConceptMapCanvas: View {
     // MARK: - Drawing
 
     private func draw(in canvas: inout GraphicsContext, size: CGSize) {
-        let s = scale(for: size)
+        let cam = camera(for: size)
+        let s = cam.scale
         let nodes = map.nodes
         let highlighted: Set<String>? = selectedId.map { neighbors[$0, default: []].union([$0]) }
 
@@ -220,8 +229,8 @@ struct ConceptMapCanvas: View {
         for (a, b) in layout.edges {
             let idA = nodes[a].id, idB = nodes[b].id
             var path = Path()
-            path.move(to: toScreen(layout.nodes[a].position, size: size))
-            path.addLine(to: toScreen(layout.nodes[b].position, size: size))
+            path.move(to: cam.toScreen(layout.nodes[a].position))
+            path.addLine(to: cam.toScreen(layout.nodes[b].position))
             let touchesSelection = idA == selectedId || idB == selectedId
             let crossCourse = Set(nodes[a].deckIds).isDisjoint(with: nodes[b].deckIds)
             let filteredOut = !ConceptMapQueries.isVisible(nodes[a], deckFilter: deckFilter)
@@ -246,7 +255,7 @@ struct ConceptMapCanvas: View {
         var labels: [(index: Int, center: CGPoint, radius: CGFloat, opacity: CGFloat)] = []
         for (index, node) in layout.nodes.enumerated() {
             let concept = nodes[index]
-            let center = toScreen(node.position, size: size)
+            let center = cam.toScreen(node.position)
             let radius = max(node.radius * s, 2.5)
             let isVisible = ConceptMapQueries.isVisible(concept, deckFilter: deckFilter)
             let isHighlighted = isVisible && (highlighted?.contains(concept.id) ?? true)
@@ -279,7 +288,7 @@ struct ConceptMapCanvas: View {
         }
         // Every dot counts as taken space, so labels never cover a dot.
         var placed: [CGRect] = layout.nodes.map { node in
-            let center = toScreen(node.position, size: size)
+            let center = cam.toScreen(node.position)
             let radius = max(node.radius * s, 2.5)
             return CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
         }

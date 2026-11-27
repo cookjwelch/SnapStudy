@@ -54,6 +54,14 @@ enum ConceptMapQueries {
             }
     }
 
+    /// True when cards or decks changed since the map was built, so it may be out of
+    /// date. The app only shows a banner; it never rebuilds on its own.
+    static func isStale(_ map: ConceptMap, decks: [Deck], cards: [Card]) -> Bool {
+        let deckIdsWithCards = Set(cards.map(\.deckId))
+        let currentDecks = Set(decks.compactMap(\.id).filter { deckIdsWithCards.contains($0) })
+        return cards.count != map.cardCountAtBuild || currentDecks != Set(map.deckIdsAtBuild)
+    }
+
     /// With a deck filter on, only concepts from the chosen decks stay visible.
     static func isVisible(_ node: ConceptNode, deckFilter: Set<String>?) -> Bool {
         guard let deckFilter else { return true }

@@ -11,6 +11,7 @@ struct ConceptDetailSheet: View {
     let onSelect: (String) -> Void
 
     @State private var session: ReviewSession?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var mastery: Double? { ConceptMastery.mastery(of: concept.cardIds, in: cardsById) }
     private var cards: [Card] { concept.cardIds.compactMap { cardsById[$0] } }
@@ -58,7 +59,10 @@ struct ConceptDetailSheet: View {
     // MARK: - Pieces
 
     private var header: some View {
-        HStack(spacing: 16) {
+        // The ring sits beside the summary normally, above it at the largest text sizes.
+        (dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(spacing: 16))) {
             MasteryRing(mastery: mastery)
             VStack(alignment: .leading, spacing: 6) {
                 Text(concept.summary)
@@ -111,7 +115,9 @@ struct ConceptDetailSheet: View {
         return Button {
             onSelect(neighbor.id)
         } label: {
-            HStack(spacing: 10) {
+            (dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 10))) {
                 Circle()
                     .fill(level.color)
                     .frame(width: 10, height: 10)

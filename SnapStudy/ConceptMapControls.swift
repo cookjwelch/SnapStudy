@@ -96,6 +96,14 @@ struct ConceptListView: View {
     let deckTitles: [String: String]
     let deckFilter: Set<String>?
     @Binding var selectedId: String?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// Side by side normally; at the largest text sizes the percentage moves under the name.
+    private var rowLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 12))
+    }
 
     var body: some View {
         let rows = ConceptMapQueries.weakestFirst(map, cardsById: cardsById)
@@ -104,7 +112,7 @@ struct ConceptListView: View {
             Button {
                 selectedId = row.node.id
             } label: {
-                HStack(spacing: 12) {
+                rowLayout {
                     Circle()
                         .fill(ConceptMastery.level(for: row.mastery).color)
                         .frame(width: 12, height: 12)

@@ -1,5 +1,6 @@
 import Testing
 import CoreGraphics
+import Foundation
 @testable import SnapStudy
 
 struct ForceLayoutTests {
@@ -78,6 +79,39 @@ struct ForceLayoutTests {
         let first = settled().nodes.map(\.position)
         let second = settled().nodes.map(\.position)
         #expect(first == second)
+    }
+
+    @Test func biggestMapSettlesQuicklyEnoughToAnimate() {
+        // 120 concepts (the cleaner's limit) in 12 clusters with ~200 links, sized
+        // and stretched like the real map screen.
+        var items: [(id: String, name: String, radius: CGFloat)] = []
+        var edges: [(Int, Int)] = []
+        for cluster in 0..<12 {
+            for n in 0..<10 {
+                let index = cluster * 10 + n
+                items.append((id: "k\(index)", name: "Concept \(cluster)-\(n)", radius: ForceLayout.radius(forLinkCount: 3)))
+                edges.append((index, cluster * 10 + (n + 1) % 10))
+                if n % 2 == 0 { edges.append((index, cluster * 10 + (n + 4) % 10)) }
+            }
+            edges.append((cluster * 10, ((cluster + 1) % 12) * 10 + 5))
+        }
+        var layout = ForceLayout(items: items, edges: edges,
+                                 size: ForceLayout.worldSize(nodeCount: 120, verticalStretch: 1.4))
+        layout.verticalStretch = 1.4
+
+        let start = Date.now
+        var steps = 0
+        while !layout.isSettled && steps < 1_000 {
+            layout.step()
+            steps += 1
+        }
+        let secondsPerStep = Date.now.timeIntervalSince(start) / Double(max(steps, 1))
+
+        #expect(layout.isSettled)
+        // The screen runs one step per frame, so this is how long the settling animation lasts.
+        #expect(steps <= 150)
+        // Generous even for a Debug build; a step must fit well inside a 60 fps frame on a phone.
+        #expect(secondsPerStep < 0.05, "One step took \(secondsPerStep) seconds")
     }
 
     @Test func nameHashIsStable() {

@@ -66,6 +66,24 @@ struct ConceptMapQueriesTests {
         #expect(order == ["k3", "k1", "k2"])
     }
 
+    @Test func mapIsStaleWhenCardsOrDecksChange() {
+        let finance = Deck(id: "finance", title: "Corporate Finance")
+        let marketing = Deck(id: "marketing", title: "Marketing Strategy")
+        let cards = ["a", "b", "c", "d"].map { id in
+            Card(id: id, deckId: id == "c" ? "marketing" : "finance", front: "Q", back: "A")
+        }
+        // Same 4 cards in the same 2 decks as when it was built.
+        #expect(!ConceptMapQueries.isStale(map, decks: [finance, marketing], cards: cards))
+        // A new card was added.
+        let extra = Card(id: "e", deckId: "finance", front: "Q", back: "A")
+        #expect(ConceptMapQueries.isStale(map, decks: [finance, marketing], cards: cards + [extra]))
+        // Same number of cards, but a new deck replaced one of them.
+        let operations = Deck(id: "operations", title: "Operations Management")
+        var moved = cards
+        moved[2].deckId = "operations"
+        #expect(ConceptMapQueries.isStale(map, decks: [finance, marketing, operations], cards: moved))
+    }
+
     @Test func deckFilterHidesOtherCourses() {
         #expect(ConceptMapQueries.isVisible(map.nodes[0], deckFilter: nil))
         #expect(ConceptMapQueries.isVisible(map.nodes[0], deckFilter: ["finance"]))

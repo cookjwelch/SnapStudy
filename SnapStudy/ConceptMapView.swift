@@ -111,6 +111,9 @@ struct ConceptMapView: View {
 
     private func readyView(_ map: ConceptMap) -> some View {
         VStack(spacing: 0) {
+            if ConceptMapQueries.isStale(map, decks: store.decks, cards: store.cards) {
+                staleBanner
+            }
             ConceptMapFilterBar(
                 decks: mapDecks(map),
                 deckFilter: $deckFilter,
@@ -139,6 +142,23 @@ struct ConceptMapView: View {
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             }
         }
+    }
+
+    /// Shown when decks or cards changed since the map was built. Never rebuilds on its own.
+    private var staleBanner: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "sparkles")
+                .foregroundStyle(Color.accentColor)
+                .accessibilityHidden(true)
+            Text("You've added new cards since this map was built.")
+                .font(.footnote)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Rebuild") { Task { await build() } }
+                .font(.footnote.bold())
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 10)
+        .background(Color.accentColor.opacity(0.1))
     }
 
     /// The sheet is open while a concept is selected; closing it clears the selection.
