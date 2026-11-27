@@ -11,6 +11,7 @@ struct DeckDetailView: View {
     @State private var showColdCall = false
     @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.theme) private var theme
 
     /// The three stage tiles sit in a row normally and stack at the largest text sizes.
     private var tileLayout: AnyLayout {
@@ -25,11 +26,12 @@ struct DeckDetailView: View {
             Section {
                 tileLayout {
                     ForEach(Card.Stage.allCases, id: \.self) { stage in
-                        StatTile(title: stage.rawValue, value: store.count(stage, in: deck))
+                        StatTile(title: stage.rawValue, value: store.count(stage, in: deck), stage: stage)
                     }
                 }
                 .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
                 .listRowSeparator(.hidden)
+                .themedRow(.clear)
 
                 Button {
                     session = ReviewSession(title: deck.title, cards: due)
@@ -46,9 +48,10 @@ struct DeckDetailView: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .themedPrimaryButton()
                 .controlSize(.large)
                 .disabled(due.isEmpty)
+                .themedRow(.clear)
 
                 // Quiz every card, due or not, in random order. Nothing is saved.
                 Button {
@@ -57,9 +60,10 @@ struct DeckDetailView: View {
                     Text("Practice All Cards")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .themedSecondaryButton()
                 .controlSize(.large)
                 .disabled(cards.isEmpty)
+                .themedRow(.clear)
 
                 // Labs: a professor quizzes you out loud on this deck.
                 if coldCallEnabled {
@@ -69,32 +73,38 @@ struct DeckDetailView: View {
                         Label("Cold Call", systemImage: "mic.fill")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
+                    .themedSecondaryButton()
                     .controlSize(.large)
                     .disabled(cards.isEmpty)
+                    .themedRow(.clear)
                 }
             }
 
             Section("Cards") {
                 if cards.isEmpty {
                     Text("No cards left in this deck.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(theme.textMuted)
+                        .themedRow()
                 }
                 ForEach(cards) { card in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(card.front).font(.headline)
-                        Text(card.back).foregroundStyle(.secondary)
+                        Text(card.front)
+                            .font(theme.display(17, relativeTo: .headline))
+                            .foregroundStyle(theme.textPrimary)
+                        Text(card.back).foregroundStyle(theme.textSecondary)
                         Text(dueText(for: card))
                             .font(.caption)
-                            .foregroundStyle(card.isDue ? .orange : .secondary)
+                            .foregroundStyle(card.isDue ? theme.dueText : theme.textMuted)
                     }
                     .padding(.vertical, 2)
+                    .themedRow()
                 }
                 .onDelete { offsets in
                     for index in offsets { store.delete(cards[index]) }
                 }
             }
         }
+        .themedListBackground()
         .navigationTitle(deck.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -176,19 +186,36 @@ struct DeckDetailView: View {
 struct StatTile: View {
     let title: String
     let value: Int
+    let stage: Card.Stage
+    @Environment(\.theme) private var theme
 
     var body: some View {
         VStack(spacing: 4) {
             Text("\(value)")
-                .font(.title2.bold())
+                .font(theme.display(26, relativeTo: .title2, weight: .bold, classic: .title2.bold()))
+                .foregroundStyle(theme.textPrimary)
                 .contentTransition(.numericText())
             Text(title)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(theme.textMuted)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+        .background {
+            if theme.isClassic {
+                RoundedRectangle(cornerRadius: 12).fill(.quaternary.opacity(0.5))
+            } else {
+                // A white card with a bar in the stage color. The number stays dark
+                // because the lighter stage colors are too faint to read as text.
+                RoundedRectangle(cornerRadius: theme.cardRadius)
+                    .fill(theme.surface)
+                    .overlay(alignment: .top) {
+                        Rectangle().fill(theme.color(for: stage)).frame(height: 5)
+                    }
+                    .clipShape(.rect(cornerRadius: theme.cardRadius))
+                    .overlay(RoundedRectangle(cornerRadius: theme.cardRadius).strokeBorder(theme.surfaceBorder, lineWidth: 1))
+            }
+        }
         // VoiceOver reads the number and caption together, e.g. "4, New".
         .accessibilityElement(children: .combine)
     }

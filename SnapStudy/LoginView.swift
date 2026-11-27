@@ -2,6 +2,7 @@ import SwiftUI
 
 struct LoginView: View {
     @Environment(AuthService.self) private var auth
+    @Environment(\.theme) private var theme
     @State private var email = ""
     @State private var password = ""
     @State private var isWorking = false
@@ -19,9 +20,10 @@ struct LoginView: View {
                     .font(.system(size: 56))
                     .foregroundStyle(.tint)
                 Text("SnapStudy")
-                    .font(.largeTitle.bold())
+                    .font(theme.display(40, relativeTo: .largeTitle, weight: .bold, classic: .largeTitle.bold()))
+                    .foregroundStyle(theme.textPrimary)
                 Text("Scan your notes. Study what matters.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.textSecondary)
             }
 
             VStack(spacing: 12) {
@@ -30,15 +32,16 @@ struct LoginView: View {
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .themedField()
                 SecureField("Password (6+ characters)", text: $password)
                     .textContentType(.password)
+                    .themedField()
             }
-            .textFieldStyle(.roundedBorder)
 
             if let message = auth.errorMessage {
                 Text(message)
                     .font(.footnote)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(theme.error)
                     .multilineTextAlignment(.center)
             }
 
@@ -48,14 +51,14 @@ struct LoginView: View {
                 } label: {
                     Text("Sign In").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .themedPrimaryButton()
 
                 Button {
                     submit { await auth.signUp(email: email, password: password) }
                 } label: {
                     Text("Create Account").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .themedSecondaryButton()
             }
             .controlSize(.large)
             .disabled(!canSubmit)
@@ -67,6 +70,7 @@ struct LoginView: View {
             Spacer()
         }
         .padding(24)
+        .background(theme.isClassic ? nil : theme.background.ignoresSafeArea())
     }
 
     private func submit(_ action: @escaping () async -> Void) {

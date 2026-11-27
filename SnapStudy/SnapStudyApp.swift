@@ -113,6 +113,8 @@ struct RootView: View {
         // The Appearance choice. Set last so every screen, sheet and cover gets it.
         // "Heights: always light" also keeps the system parts (lists, sheets) light.
         .environment(\.theme, Theme.resolve(appearance, colorScheme: colorScheme))
+        // Heights tints links, toggles and icons maroon (gold at night). Classic keeps the accent color.
+        .tint(appearance == .classic ? nil : Theme.resolve(appearance, colorScheme: colorScheme).textAccent)
         .preferredColorScheme(appearance == .heightsAlwaysLight ? .light : nil)
         .onChange(of: themeChoice, initial: true) {
             SharedDefaults.mirrorTheme()

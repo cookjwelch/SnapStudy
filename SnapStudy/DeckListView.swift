@@ -20,13 +20,17 @@ struct DeckListView: View {
     @State private var showConceptMap = false
     @State private var session: ReviewSession?
     @AppStorage(LabsKey.conceptMap) private var conceptMapEnabled = false
+    @Environment(\.theme) private var theme
+    /// Which look the navigation bar was built for. See the note on `.id` below.
+    @State private var barBuiltForClassic = true
 
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    DueBanner(count: store.dueCards().count) {
-                        session = ReviewSession(title: "All Decks", cards: store.dueCards())
+                // Heights shows the due count in the maroon band above the list instead.
+                if theme.isClassic {
+                    Section {
+                        DueBanner(count: store.dueCards().count, onStart: startReview)
                     }
                 }
 
@@ -35,11 +39,13 @@ struct DeckListView: View {
                         HStack(spacing: 12) {
                             ProgressView()
                             Text("Loading your decks…")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(theme.textMuted)
                         }
+                        .themedRow()
                     } else if store.decks.isEmpty {
                         Text("No decks yet. Tap + to scan your first page.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(theme.textMuted)
+                            .themedRow()
                     }
                     ForEach(store.decks) { deck in
                         NavigationLink(value: deck) {
@@ -49,9 +55,12 @@ struct DeckListView: View {
                                 due: store.dueCards(in: deck).count
                             )
                         }
+                        .themedRow()
                     }
                 }
             }
+            .themedListBackground()
+            .modifier(HeightsHomeBand(count: store.dueCards().count, onStart: startReview))
             .navigationTitle("SnapStudy")
             .navigationDestination(for: Deck.self) { deck in
                 DeckDetailView(deck: deck)
@@ -112,6 +121,18 @@ struct DeckListView: View {
                 Text(store.errorMessage ?? "")
             }
         }
+        // Classic uses a large title and Heights a small one. The navigation bar keeps
+        // its old height after a live switch and covers the band, so it is rebuilt,
+        // once the Settings sheet closes so the sheet itself stays open while choosing.
+        .id(barBuiltForClassic)
+        .onAppear { barBuiltForClassic = theme.isClassic }
+        .onChange(of: showSettings) {
+            if !showSettings { barBuiltForClassic = theme.isClassic }
+        }
+    }
+
+    private func startReview() {
+        session = ReviewSession(title: "All Decks", cards: store.dueCards())
     }
 
     /// True while DeckStore has an error to show. Dismissing the alert clears it.
@@ -170,6 +191,7 @@ struct DeckRow: View {
     let total: Int
     let due: Int
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.theme) private var theme
 
     /// At the largest text sizes the "due" badge moves under the title,
     /// so a long title gets the full row width instead of a narrow column.
@@ -182,10 +204,12 @@ struct DeckRow: View {
     var body: some View {
         layout {
             VStack(alignment: .leading, spacing: 4) {
-                Text(deck.title).font(.headline)
+                Text(deck.title)
+                    .font(theme.display(19, relativeTo: .headline))
+                    .foregroundStyle(theme.textPrimary)
                 Text("\(total) cards")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.textMuted)
             }
             Spacer()
             if due > 0 {
@@ -193,11 +217,83 @@ struct DeckRow: View {
                     .font(.caption.bold())
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background(.orange.opacity(0.2), in: Capsule())
-                    .foregroundStyle(.orange)
+                    .background(theme.highlight.background, in: Capsule())
+                    .foregroundStyle(theme.highlight.foreground)
             }
         }
         // VoiceOver reads the row as one sentence: "Porter's Five Forces, 4 cards, 2 due".
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Heights only: the maroon band under the navigation bar with the due count in
+/// big gold numerals and a gold Start Review button. Classic leaves the list as is.
+struct HeightsHomeBand: ViewModifier {
+    let count: Int
+    let onStart: () -> Void
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        if theme.isClassic {
+            content
+        } else {
+            content
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    HeightsDueBand(count: count, onStart: onStart)
+                }
+                // The navigation bar turns maroon too, so the band reads as one piece.
+                // A small inline title, because the large one was hidden behind the band.
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbarBackground(theme.headerBackground, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
+                .toolbarColorScheme(.dark, for: .navigationBar)
+        }
+    }
+}
+
+struct HeightsDueBand: View {
+    let count: Int
+    let onStart: () -> Void
+    @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// Side by side normally, stacked at the largest text sizes.
+    private var layout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .bottom))
+    }
+
+    var body: some View {
+        Group {
+            if count == 0 {
+                Label("All caught up for today", systemImage: "checkmark.circle.fill")
+                    .font(.headline)
+                    .foregroundStyle(theme.accentOnPrimary)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("All caught up for today")
+            } else {
+                layout {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("\(count)")
+                            .font(theme.display(56, relativeTo: .largeTitle, weight: .bold))
+                            .foregroundStyle(theme.accentOnPrimary)
+                            .contentTransition(.numericText())
+                        Text(count == 1 ? "card due today" : "cards due today")
+                            .foregroundStyle(theme.textOnHeader)
+                    }
+                    // Read as one phrase: "4, cards due today".
+                    .accessibilityElement(children: .combine)
+                    Spacer()
+                    Button("Start Review", action: onStart)
+                        .themedGoldButton()
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20)
+        .padding(.top, 4)
+        .padding(.bottom, 20)
+        .background(theme.headerBackground)
     }
 }

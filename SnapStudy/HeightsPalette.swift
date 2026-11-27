@@ -25,6 +25,8 @@ nonisolated struct HeightsPalette: Equatable {
     let hard: Pair
     let good: Pair
     let easy: Pair
+    /// Light gold with maroon text, for due pills and gold buttons.
+    let highlight: Pair
     let masteryWeak: UInt32
     let masteryMid: UInt32
     let masteryStrong: UInt32
@@ -42,6 +44,7 @@ nonisolated struct HeightsPalette: Equatable {
         hard: Pair(background: 0xF1E6D3, foreground: 0x5A3A12),
         good: Pair(background: 0x2F5D3A, foreground: 0xFFFFFF),
         easy: Pair(background: 0xB29D6C, foreground: 0x2A1A17),
+        highlight: Pair(background: 0xD9C59A, foreground: 0x8A100B),
         masteryWeak: 0x8A100B, masteryMid: 0xC9A85F, masteryStrong: 0x3E7A4C, masteryNew: 0xBDB3A3,
         textAccent: 0x8A100B)
 
@@ -55,6 +58,7 @@ nonisolated struct HeightsPalette: Equatable {
         hard: Pair(background: 0x3A2A1A, foreground: 0xEBD9B8),
         good: Pair(background: 0x2F5D3A, foreground: 0xFFFFFF),
         easy: Pair(background: 0xD9C59A, foreground: 0x2A1A17),
+        highlight: Pair(background: 0xE6D3A8, foreground: 0x8A100B),
         masteryWeak: 0x8A100B, masteryMid: 0xC9A85F, masteryStrong: 0x3E7A4C, masteryNew: 0xBDB3A3,
         textAccent: 0xD9C59A)
 
@@ -70,7 +74,7 @@ nonisolated struct HeightsPalette: Equatable {
         pairs.append(("accentOnPrimary on header", accentOnPrimary, headerBackground))
         pairs.append(("textOnHeader on primary button", textOnHeader, primary))
         pairs.append(("textOnHeader on pressed button", textOnHeader, primaryPressed))
-        for (name, pair) in [("again", again), ("hard", hard), ("good", good), ("easy", easy)] {
+        for (name, pair) in [("again", again), ("hard", hard), ("good", good), ("easy", easy), ("highlight", highlight)] {
             pairs.append(("\(name) button", pair.foreground, pair.background))
         }
         return pairs

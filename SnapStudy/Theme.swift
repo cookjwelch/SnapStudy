@@ -24,12 +24,17 @@ struct Theme: Equatable {
     let textMuted: Color
     let textOnHeader: Color
     let textAccent: Color       // labels and links in the brand color
+    let error: Color            // error messages
+    let dueText: Color          // "Due now" on a card row
+
+    /// Light gold with maroon text: due pills and the gold buttons.
+    let highlight: ColorPair
 
     // Ratings
-    let again: RatingColors
-    let hard: RatingColors
-    let good: RatingColors
-    let easy: RatingColors
+    let again: ColorPair
+    let hard: ColorPair
+    let good: ColorPair
+    let easy: ColorPair
 
     // Mastery (concept map, stats, deck detail)
     let masteryWeak: Color
@@ -45,7 +50,16 @@ struct Theme: Equatable {
 
     var isClassic: Bool { variant == .classic }
 
-    func colors(for rating: Rating) -> RatingColors {
+    /// The color for a card stage on the deck detail tiles.
+    func color(for stage: Card.Stage) -> Color {
+        switch stage {
+        case .new: masteryNew
+        case .learning: masteryMid
+        case .mastered: masteryStrong
+        }
+    }
+
+    func colors(for rating: Rating) -> ColorPair {
         switch rating {
         case .again: again
         case .hard: hard
@@ -56,16 +70,20 @@ struct Theme: Equatable {
 
     /// The serif used for screen titles, deck names, questions and big numbers.
     /// It scales with Dynamic Type relative to `style`. Classic uses the system font.
-    func display(_ size: CGFloat, relativeTo style: Font.TextStyle, weight: DisplayWeight = .semibold) -> Font {
+    /// `classic` is the font Classic used in that spot, when it wasn't the plain text style.
+    func display(_ size: CGFloat, relativeTo style: Font.TextStyle, weight: DisplayWeight = .semibold,
+                 classic: Font? = nil) -> Font {
         switch fontFamily {
         case .system:
-            return .system(style)
+            return classic ?? .system(style)
         case .playfair:
             if ThemeFontFamily.isPlayfairInstalled {
                 return .custom(weight.playfairName, size: size, relativeTo: style)
             }
-            // Until the Playfair files are added, Apple's built-in serif stands in.
-            let serif = Font.system(style, design: .serif, weight: weight == .bold ? .bold : .semibold)
+            // Until the Playfair files are added, Apple's built-in serif stands in at the
+            // same size, scaled for the current Dynamic Type setting.
+            let scaled = UIFontMetrics(forTextStyle: style.uiTextStyle).scaledValue(for: size)
+            let serif = Font.system(size: scaled, weight: weight == .bold ? .bold : .semibold, design: .serif)
             return weight == .italic ? serif.weight(.regular).italic() : serif
         }
     }
@@ -76,8 +94,8 @@ struct Theme: Equatable {
     }
 }
 
-/// A rating button's fill and the text drawn on it.
-struct RatingColors: Equatable {
+/// A fill and the text drawn on it, like a rating button or a due pill.
+struct ColorPair: Equatable {
     let background: Color
     let foreground: Color
 }
@@ -128,10 +146,13 @@ extension Theme {
         textMuted: .secondary,
         textOnHeader: .primary,
         textAccent: .accentColor,
-        again: RatingColors(background: .red, foreground: .red),
-        hard: RatingColors(background: .orange, foreground: .orange),
-        good: RatingColors(background: .green, foreground: .green),
-        easy: RatingColors(background: .blue, foreground: .blue),
+        error: .red,
+        dueText: .orange,
+        highlight: ColorPair(background: .orange.opacity(0.2), foreground: .orange),
+        again: ColorPair(background: .red, foreground: .red),
+        hard: ColorPair(background: .orange, foreground: .orange),
+        good: ColorPair(background: .green, foreground: .green),
+        easy: ColorPair(background: .blue, foreground: .blue),
         masteryWeak: .red,
         masteryMid: .orange,
         masteryStrong: .green,
@@ -169,10 +190,13 @@ extension Theme {
             textMuted: Color(hex: palette.textMuted),
             textOnHeader: Color(hex: palette.textOnHeader),
             textAccent: Color(hex: palette.textAccent),
-            again: RatingColors(palette.again),
-            hard: RatingColors(palette.hard),
-            good: RatingColors(palette.good),
-            easy: RatingColors(palette.easy),
+            error: Color(hex: palette.textAccent),
+            dueText: Color(hex: palette.textAccent),
+            highlight: ColorPair(palette.highlight),
+            again: ColorPair(palette.again),
+            hard: ColorPair(palette.hard),
+            good: ColorPair(palette.good),
+            easy: ColorPair(palette.easy),
             masteryWeak: Color(hex: palette.masteryWeak),
             masteryMid: Color(hex: palette.masteryMid),
             masteryStrong: Color(hex: palette.masteryStrong),
@@ -185,7 +209,7 @@ extension Theme {
     }
 }
 
-private extension RatingColors {
+private extension ColorPair {
     init(_ pair: HeightsPalette.Pair) {
         self.init(background: Color(hex: pair.background), foreground: Color(hex: pair.foreground))
     }
@@ -204,4 +228,23 @@ private extension Color {
 extension EnvironmentValues {
     /// The current theme. Classic unless RootView injects another one.
     @Entry var theme: Theme = .classic
+}
+
+private extension Font.TextStyle {
+    /// The matching UIKit text style, for scaling the stand-in serif.
+    var uiTextStyle: UIFont.TextStyle {
+        switch self {
+        case .largeTitle: .largeTitle
+        case .title: .title1
+        case .title2: .title2
+        case .title3: .title3
+        case .headline: .headline
+        case .subheadline: .subheadline
+        case .callout: .callout
+        case .footnote: .footnote
+        case .caption: .caption1
+        case .caption2: .caption2
+        default: .body
+        }
+    }
 }

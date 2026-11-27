@@ -77,7 +77,7 @@ struct ThemedSectionLabel: View {
 
 /// A Heights rating button: a solid rounded tile in the rating's colors.
 struct RatingButtonStyle: ButtonStyle {
-    let colors: RatingColors
+    let colors: ColorPair
     let radius: CGFloat
     @Environment(\.isEnabled) private var isEnabled
 
@@ -105,6 +105,46 @@ struct ThemedPrimaryButtonStyle: ButtonStyle {
                         in: .rect(cornerRadius: theme.buttonRadius))
             .opacity(isEnabled ? 1 : 0.5)
     }
+}
+
+/// A Heights secondary action: outlined in the brand color on the card surface.
+struct ThemedSecondaryButtonStyle: ButtonStyle {
+    let theme: Theme
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: theme.buttonRadius)
+        configuration.label
+            .font(theme.body(.headline))
+            .padding(.vertical, 14)
+            .padding(.horizontal, 20)
+            .foregroundStyle(theme.textAccent)
+            .background(shape.fill(configuration.isPressed ? theme.surfaceBorder : theme.surface))
+            .overlay(shape.strokeBorder(theme.primary, lineWidth: 1.5))
+            .opacity(isEnabled ? 1 : 0.5)
+    }
+}
+
+/// A Heights highlight action: light gold with maroon text, like Start Review on the home band.
+struct ThemedGoldButtonStyle: ButtonStyle {
+    let theme: Theme
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(theme.body(.headline))
+            .padding(.vertical, 14)
+            .padding(.horizontal, 20)
+            .foregroundStyle(theme.highlight.foreground)
+            .background(theme.highlight.background, in: .rect(cornerRadius: theme.buttonRadius))
+            .opacity(configuration.isPressed ? 0.8 : (isEnabled ? 1 : 0.5))
+    }
+}
+
+/// Which list row background to use in Heights.
+enum ThemedRowStyle {
+    case card       // a white card on the ivory page
+    case clear      // no background, for rows that draw their own cards
 }
 
 /// Picks the system style under Classic and the themed style under Heights,
@@ -137,7 +177,141 @@ private struct PrimaryButtonModifier: ViewModifier {
     }
 }
 
+private struct SecondaryButtonModifier: ViewModifier {
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        if theme.isClassic {
+            content.buttonStyle(.bordered)
+        } else {
+            content.buttonStyle(ThemedSecondaryButtonStyle(theme: theme))
+        }
+    }
+}
+
+/// Classic passes in the exact tint it used before (for example green on Make Flashcards).
+private struct GoldButtonModifier: ViewModifier {
+    let classicTint: Color?
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        if theme.isClassic {
+            content
+                .buttonStyle(.borderedProminent)
+                .tint(classicTint)
+        } else {
+            content.buttonStyle(ThemedGoldButtonStyle(theme: theme))
+        }
+    }
+}
+
+/// Heights: an ivory page behind a List or Form instead of the system grey.
+private struct ListBackgroundModifier: ViewModifier {
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        if theme.isClassic {
+            content
+        } else {
+            content
+                .scrollContentBackground(.hidden)
+                .background(theme.background)
+        }
+    }
+}
+
+private struct RowBackgroundModifier: ViewModifier {
+    let style: ThemedRowStyle
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        if theme.isClassic {
+            content
+        } else {
+            switch style {
+            case .card:
+                content.listRowBackground(
+                    RoundedRectangle(cornerRadius: theme.cardRadius)
+                        .fill(theme.surface)
+                        .strokeBorder(theme.surfaceBorder, lineWidth: 1)
+                        .padding(.vertical, 4)
+                )
+                .listRowSeparator(.hidden)
+            case .clear:
+                content
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
+        }
+    }
+}
+
+/// Heights: a text field on white with a thin warm border. Classic keeps the rounded border style.
+private struct FieldModifier: ViewModifier {
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        if theme.isClassic {
+            content.textFieldStyle(.roundedBorder)
+        } else {
+            content
+                .padding(.vertical, 12)
+                .padding(.horizontal, 14)
+                .foregroundStyle(theme.textPrimary)
+                .background(theme.surface, in: .rect(cornerRadius: theme.buttonRadius))
+                .overlay(RoundedRectangle(cornerRadius: theme.buttonRadius).strokeBorder(theme.surfaceBorder, lineWidth: 1))
+        }
+    }
+}
+
+/// A page thumbnail. Classic keeps its small radius and grey border; Heights uses
+/// the card radius and a thin gold border.
+private struct PageThumbnailModifier: ViewModifier {
+    let classicRadius: CGFloat
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        let radius = theme.isClassic ? classicRadius : theme.cardRadius
+        content
+            .clipShape(RoundedRectangle(cornerRadius: radius))
+            // A thin border so white pages stand out from the white background.
+            .overlay {
+                if theme.isClassic {
+                    RoundedRectangle(cornerRadius: radius)
+                        .stroke(.secondary.opacity(0.4), lineWidth: 1)
+                } else {
+                    RoundedRectangle(cornerRadius: radius)
+                        .stroke(theme.accent, lineWidth: 1)
+                }
+            }
+    }
+}
+
 extension View {
+    func pageThumbnail(classicRadius: CGFloat) -> some View {
+        modifier(PageThumbnailModifier(classicRadius: classicRadius))
+    }
+
+    func themedSecondaryButton() -> some View {
+        modifier(SecondaryButtonModifier())
+    }
+
+    func themedGoldButton(classicTint: Color? = nil) -> some View {
+        modifier(GoldButtonModifier(classicTint: classicTint))
+    }
+
+    func themedListBackground() -> some View {
+        modifier(ListBackgroundModifier())
+    }
+
+    func themedRow(_ style: ThemedRowStyle = .card) -> some View {
+        modifier(RowBackgroundModifier(style: style))
+    }
+
+    func themedField() -> some View {
+        modifier(FieldModifier())
+    }
+
     func themedCard(showsTopBar: Bool = false) -> some View {
         modifier(ThemedCard(showsTopBar: showsTopBar))
     }

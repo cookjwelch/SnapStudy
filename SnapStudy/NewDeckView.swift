@@ -13,6 +13,7 @@ struct ScannedPage: Identifiable {
 struct NewDeckView: View {
     @Environment(DeckStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.theme) private var theme
 
     enum Phase: Equatable {
         case collecting
@@ -54,6 +55,7 @@ struct NewDeckView: View {
                     failedView(message)
                 }
             }
+            .background(theme.isClassic ? nil : theme.background.ignoresSafeArea())
             .navigationTitle("New Deck")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -110,12 +112,7 @@ struct NewDeckView: View {
                                 .resizable()
                                 .scaledToFit()
                                 .frame(height: 180)
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
-                                // A thin border so white pages stand out from the white background.
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 10)
-                                        .stroke(.secondary.opacity(0.4), lineWidth: 1)
-                                }
+                                .pageThumbnail(classicRadius: 10)
                                 .accessibilityLabel("Scanned page")
                                 .overlay(alignment: .topTrailing) {
                                     Button {
@@ -134,13 +131,13 @@ struct NewDeckView: View {
                     .padding(.horizontal)
                 }
                 Text(pages.count == 1 ? "1 page ready" : "\(pages.count) pages ready")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.textMuted)
             }
 
             if let importMessage {
                 Text(importMessage)
                     .font(.footnote)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(theme.error)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal)
             }
@@ -152,14 +149,14 @@ struct NewDeckView: View {
                     Label("Scan Pages", systemImage: "camera.viewfinder")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .themedPrimaryButton()
                 .disabled(!DocumentScannerView.isSupported)
 
                 PhotosPicker(selection: $photoItems, maxSelectionCount: 10, matching: .images) {
                     Label("Choose Photos or Screenshots", systemImage: "photo.on.rectangle")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .themedSecondaryButton()
 
                 Button {
                     showPDFImporter = true
@@ -167,7 +164,7 @@ struct NewDeckView: View {
                     Label("Import PDF", systemImage: "doc.richtext")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .themedSecondaryButton()
 
                 if !pages.isEmpty {
                     Button {
@@ -176,8 +173,7 @@ struct NewDeckView: View {
                         Label("Make Flashcards", systemImage: "sparkles")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.green)
+                    .themedGoldButton(classicTint: .green)
                 }
             }
             .controlSize(.large)
@@ -194,17 +190,20 @@ struct NewDeckView: View {
         Form {
             Section("Deck Title") {
                 TextField("Title", text: $title)
+                    .themedRow()
             }
 
             Section("\(drafts.count) Cards") {
                 ForEach($drafts) { $draft in
                     VStack(alignment: .leading, spacing: 6) {
                         TextField("Question", text: $draft.front, axis: .vertical)
-                            .font(.headline)
+                            .font(theme.display(17, relativeTo: .headline))
+                            .foregroundStyle(theme.textPrimary)
                         TextField("Answer", text: $draft.back, axis: .vertical)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(theme.textSecondary)
                     }
                     .padding(.vertical, 4)
+                    .themedRow()
                 }
                 .onDelete { drafts.remove(atOffsets: $0) }
             }
@@ -215,13 +214,16 @@ struct NewDeckView: View {
                 } label: {
                     Label("Regenerate Cards", systemImage: "arrow.clockwise")
                 }
+                .themedRow()
                 DisclosureGroup("Text the app read") {
                     Text(recognizedText)
                         .font(.caption.monospaced())
                         .textSelection(.enabled)
                 }
+                .themedRow()
             }
         }
+        .themedListBackground()
     }
 
     private func failedView(_ message: String) -> some View {
@@ -231,7 +233,7 @@ struct NewDeckView: View {
             Text(message)
         } actions: {
             Button("Try Again") { Task { await makeCards() } }
-                .buttonStyle(.borderedProminent)
+                .themedPrimaryButton()
             Button("Back to Pages") { phase = .collecting }
         }
     }
@@ -329,6 +331,7 @@ struct NewDeckView: View {
 struct WorkingView: View {
     let message: String
     let pages: [ScannedPage]
+    @Environment(\.theme) private var theme
 
     var body: some View {
         VStack(spacing: 24) {
@@ -339,11 +342,7 @@ struct WorkingView: View {
                             .resizable()
                             .scaledToFit()
                             .frame(height: 120)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 8)
-                                    .stroke(.secondary.opacity(0.4), lineWidth: 1)
-                            }
+                            .pageThumbnail(classicRadius: 8)
                             .accessibilityHidden(true)
                     }
                 }
@@ -354,10 +353,11 @@ struct WorkingView: View {
             ProgressView()
                 .controlSize(.large)
             Text(message)
-                .font(.headline)
+                .font(theme.display(20, relativeTo: .headline, weight: .italic))
+                .foregroundStyle(theme.textPrimary)
             Text("This usually takes about 10 seconds.")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(theme.textMuted)
         }
         .frame(maxHeight: .infinity)
     }
