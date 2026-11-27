@@ -5,6 +5,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AuthService.self) private var auth
     @State private var showCreateAccount = false
+    @State private var showDeleteAccount = false
     @AppStorage(LabsKey.conceptMap) private var conceptMapEnabled = false
     @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
     @AppStorage(LabsKey.coldCallNaturalVoice) private var naturalVoiceEnabled = false
@@ -86,13 +87,29 @@ struct SettingsView: View {
                 }
                 .themedRow(.plain)
 
+                if let url = BetaConfig.privacyPolicyURL {
+                    Section {
+                        Link("Privacy policy", destination: url)
+                    }
+                    .themedRow(.plain)
+                }
+
                 #if DEBUG
                 DemoDataSection()
                 #endif
+
+                // Apple requires in-app deletion for any app with accounts. Guests too.
+                Section {
+                    Button("Delete account", role: .destructive) { showDeleteAccount = true }
+                }
+                .themedRow(.plain)
             }
             .themedListBackground()
             .sheet(isPresented: $showCreateAccount) {
                 CreateAccountView()
+            }
+            .sheet(isPresented: $showDeleteAccount) {
+                DeleteAccountView()
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
