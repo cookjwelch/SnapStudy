@@ -62,6 +62,8 @@ SnapStudy/
   Services/DemoData.swift         DEBUG only: 3 MBA demo decks with simulated study history (tested)
   Services/ColdCallPolicy.swift   Cold Call rules: give-ups, one follow-up per card, final rating (tested)
   Services/ColdCallGrader.swift   Gemini call that grades a spoken answer, with professor tones
+  Services/SystemSpeechIO.swift   SpeechIO protocol plus Apple speech: speak, listen, live transcript, level
+  Views/ColdCallMicControls.swift Level meter and the answer button (tap or Hold to talk)
 Demo/live-scan-slide.pdf          Printable slide to scan live in the demo (made by Demo/make_slide_pdf.swift)
   Views/ConceptMapDebugView.swift DEBUG only: fake 30-node graph to check the layout engine
   Views/ColdCallDebugView.swift   DEBUG only: grade a typed answer to check the grader and follow-ups
@@ -77,6 +79,7 @@ SnapStudyTests/
   ConceptMasteryTests.swift
   DemoDataTests.swift
   ConceptMapQueriesTests.swift
+  ColdCallPolicyTests.swift
 ```
 
 ## Data model

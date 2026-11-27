@@ -58,4 +58,22 @@ struct ColdCallPolicyTests {
         #expect(!ColdCallPolicy.shouldAskFollowUp(grade(.correct, .good, followUp: "Bonus?"), followUpAlreadyAsked: false))
         #expect(!ColdCallPolicy.shouldAskFollowUp(grade(.vague, .hard, followUp: ""), followUpAlreadyAsked: false))
     }
+
+    @Test func recognitionHintsKeepJargonWithoutDuplicates() {
+        let hints = ColdCallPolicy.recognitionHints(
+            answer: "Duration measures a bond's sensitivity to changes in interest rates, which convexity refines.",
+            concept: "Duration"
+        )
+        #expect(hints.first == "Duration")
+        #expect(hints.contains("sensitivity"))
+        #expect(hints.contains("convexity"))
+        #expect(hints.filter { $0.lowercased() == "duration" }.count == 1)
+        #expect(!hints.contains("which"))
+        #expect(hints.allSatisfy { $0.count >= 5 })
+    }
+
+    @Test func recognitionHintsRespectTheLimit() {
+        let answer = "alpha bravo charlie delta echoes foxtrot golfer hotel india juliet"
+        #expect(ColdCallPolicy.recognitionHints(answer: answer, limit: 3).count == 3)
+    }
 }

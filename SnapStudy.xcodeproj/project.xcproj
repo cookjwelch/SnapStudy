@@ -89,6 +89,8 @@
         "INFOPLIST_FILE": "SnapStudy/Info.plist",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.education",
         "INFOPLIST_KEY_NSCameraUsageDescription": "SnapStudy uses the camera to scan your class notes.",
+        "INFOPLIST_KEY_NSMicrophoneUsageDescription": "SnapStudy listens to your answers during Cold Call.",
+        "INFOPLIST_KEY_NSSpeechRecognitionUsageDescription": "SnapStudy turns your spoken answers into text so they can be graded.",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
         "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad": "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",

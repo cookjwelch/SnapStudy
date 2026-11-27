@@ -1,8 +1,8 @@
 #if DEBUG
 import SwiftUI
 
-/// Debug builds only: grade a typed answer to check the AI grader and the
-/// follow-up rules before any voice is involved. Nothing here changes a schedule.
+/// Debug builds only: answer a card by typing or out loud to check the speech
+/// layer, the AI grader and the follow-up rules. Nothing here changes a schedule.
 struct ColdCallDebugView: View {
     @Environment(DeckStore.self) private var store
     @State private var cardID: String?
@@ -13,6 +13,10 @@ struct ColdCallDebugView: View {
     @State private var grade: ColdCallGrade?
     @State private var isGrading = false
     @State private var errorMessage: String?
+    @State private var speech = SystemSpeechIO()
+    @State private var voiceAllowed = false
+    @State private var holdToTalk = false
+    @State private var voiceMessage: String?
 
     private var card: Card? {
         store.cards.first { $0.id == cardID }
@@ -47,6 +51,8 @@ struct ColdCallDebugView: View {
                 }
             }
 
+            voiceSection
+
             if let grade {
                 Section("Result") {
                     LabeledContent("Verdict", value: grade.verdict.rawValue.capitalized)
@@ -60,6 +66,58 @@ struct ColdCallDebugView: View {
         }
         .navigationTitle("Grading preview")
         .onChange(of: cardID) { reset() }
+        .task {
+            voiceAllowed = await speech.requestPermissions()
+            if voiceAllowed { speech.begin() }
+        }
+        .onDisappear { speech.end() }
+    }
+
+    @ViewBuilder
+    private var voiceSection: some View {
+        Section {
+            if voiceAllowed {
+                Toggle("Hold to talk", isOn: $holdToTalk)
+                Button("Read the question aloud") {
+                    Task { await speech.speak(pendingFollowUp ?? card?.front ?? "") }
+                }
+                .disabled(card == nil || speech.isSpeaking || speech.isListening)
+                if speech.isListening {
+                    LevelMeter(level: speech.level)
+                    Text(speech.liveTranscript.isEmpty ? "Listening..." : speech.liveTranscript)
+                        .foregroundStyle(speech.liveTranscript.isEmpty ? .secondary : .primary)
+                }
+                ListenButton(holdToTalk: holdToTalk, isListening: speech.isListening,
+                             start: { Task { await answerByVoice() } },
+                             finish: { speech.finishListening() })
+                    .disabled(card == nil || isGrading || speech.isSpeaking)
+            } else {
+                Text("Microphone or speech recognition is off, so type your answer above.")
+                    .foregroundStyle(.secondary)
+            }
+            if let voiceMessage {
+                Text(voiceMessage).foregroundStyle(.orange)
+            }
+        } header: {
+            Text("Voice")
+        }
+    }
+
+    /// Listens, grades what was heard, then reads the feedback and any follow-up aloud.
+    private func answerByVoice() async {
+        guard let card, !speech.isListening else { return }
+        voiceMessage = nil
+        do {
+            answer = try await speech.listen(hints: ColdCallPolicy.recognitionHints(answer: card.back),
+                                             endsOnSilence: !holdToTalk)
+        } catch {
+            voiceMessage = "\(error.localizedDescription) Try again or type your answer."
+            return
+        }
+        await gradeAnswer()
+        if let grade {
+            await speech.speak([grade.feedback, pendingFollowUp ?? ""].joined(separator: " "))
+        }
     }
 
     private func reset() {

@@ -70,6 +70,26 @@ enum ColdCallPolicy {
             && !grade.followUp.isEmpty
     }
 
+    /// Key terms from the card's answer (and the concept name, first) that help
+    /// speech recognition with jargon. Short and very common words are skipped.
+    static func recognitionHints(answer: String, concept: String? = nil, limit: Int = 20) -> [String] {
+        var hints: [String] = []
+        if let concept, !concept.isEmpty { hints.append(concept) }
+        let words = answer.components(separatedBy: CharacterSet.letters.union(CharacterSet(charactersIn: "-")).inverted)
+        for word in words where hints.count < limit {
+            guard word.count >= 5, !commonWords.contains(word.lowercased()),
+                  !hints.contains(where: { $0.caseInsensitiveCompare(word) == .orderedSame }) else { continue }
+            hints.append(word)
+        }
+        return hints
+    }
+
+    private static let commonWords: Set<String> = [
+        "about", "after", "again", "being", "because", "between", "could", "every", "other", "should",
+        "their", "there", "these", "those", "through", "under", "until", "where", "which", "while",
+        "within", "without", "would",
+    ]
+
     private static func atMostHard(_ rating: Rating) -> Rating {
         rating.rawValue > Rating.hard.rawValue ? .hard : rating
     }
