@@ -114,6 +114,13 @@ struct ForceLayoutTests {
         #expect(secondsPerStep < 0.05, "One step took \(secondsPerStep) seconds")
     }
 
+    @Test func hubsAreClearlyBiggerThanLeaves() {
+        #expect(ForceLayout.radius(forLinkCount: 1) == 6)
+        #expect(ForceLayout.radius(forLinkCount: 3) == 10)
+        #expect(ForceLayout.radius(forLinkCount: 6) == 16)
+        #expect(ForceLayout.radius(forLinkCount: 9) == 16)   // capped
+    }
+
     @Test func nameHashIsStable() {
         // Known FNV-1a values, so the starting positions never change between launches.
         #expect(ForceLayout.fnv1a64("") == 0xcbf2_9ce4_8422_2325)

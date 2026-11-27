@@ -72,10 +72,11 @@ struct ForceLayout {
         min(34, 14 + 3 * CGFloat(Double(max(count, 0)).squareRoot()))
     }
 
-    /// Obsidian-style dots for the real map: small, and bigger for concepts with
-    /// more connections, so the hub ideas stand out.
+    /// Obsidian-style dots for the real map: small, and clearly bigger for concepts
+    /// with more connections, so the hub ideas stand out. Grows 2 points per link,
+    /// from 6 for one link up to 16 for the six-link maximum.
     static func radius(forLinkCount count: Int) -> CGFloat {
-        min(14, 5 + 2 * CGFloat(Double(max(count, 0)).squareRoot()))
+        min(16, 4 + 2 * CGFloat(max(count, 0)))
     }
 
     // MARK: - Simulation
