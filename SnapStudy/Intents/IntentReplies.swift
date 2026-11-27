@@ -5,6 +5,12 @@ import Foundation
 nonisolated enum IntentReplies {
     static let flagOff = "Turn on Siri and Widgets in SnapStudy's Labs settings."
     static let noSnapshot = "Open SnapStudy once so I can see your cards."
+    static let coldCallOff = "Turn on Cold Call in Labs settings first."
+    static let conceptMapOff = "Turn on Concept Map in Labs settings first."
+
+    /// The other Labs flags, mirrored into the App Group by the app.
+    static var coldCallEnabled: Bool { AppGroup.defaults?.bool(forKey: LabsKey.coldCall) ?? false }
+    static var conceptMapEnabled: Bool { AppGroup.defaults?.bool(forKey: LabsKey.conceptMap) ?? false }
 
     /// True when the Siri and Widgets Labs flag is on (read from the shared App Group).
     static var isEnabled: Bool {

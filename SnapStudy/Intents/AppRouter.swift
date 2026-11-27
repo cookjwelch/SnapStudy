@@ -4,6 +4,9 @@ import Observation
 enum Route: Equatable {
     /// A review of one deck's due cards, or of every due card when the id is nil.
     case review(deckId: String?)
+    /// A cold call on one deck, or on every deck when the id is nil.
+    case coldCall(deckId: String?)
+    case conceptMap
 }
 
 /// Hands routes from App Intents to the app. An intent sets `pending`, and

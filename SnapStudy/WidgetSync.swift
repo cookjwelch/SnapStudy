@@ -1,4 +1,5 @@
 import AppIntents
+import CoreSpotlight
 import Foundation
 import WidgetKit
 
@@ -39,8 +40,10 @@ enum WidgetSync {
     static func write(decks: [Deck], cards: [Card]) {
         let previous = StudySnapshot.load(from: AppGroup.snapshotFile)
         let pending = Set(PendingRatingQueue(file: AppGroup.queueFile).all().map(\.cardId))
-        StudySnapshot.make(decks: decks, cards: cards, revealedCardId: previous?.revealedCardId,
-                           pendingCardIds: pending).save(to: AppGroup.snapshotFile)
+        let snapshot = StudySnapshot.make(decks: decks, cards: cards, revealedCardId: previous?.revealedCardId,
+                                          pendingCardIds: pending)
+        snapshot.save(to: AppGroup.snapshotFile)
+        updateSpotlight(decks: snapshot.decks)
         WidgetCenter.shared.reloadAllTimelines()
 
         // When decks are added, renamed or deleted, teach Siri the new names.
@@ -52,6 +55,32 @@ enum WidgetSync {
     }
 
     private static var lastDeckTitles: [String] = []
+
+    /// What Spotlight was last told, so it is only updated when something changes.
+    private struct SpotlightState: Equatable {
+        let enabled: Bool
+        let titles: [String]
+    }
+    private static var lastSpotlight: SpotlightState?
+
+    /// Puts the decks into Spotlight when Siri and Widgets is on, and takes them out
+    /// when it is off. Old entries are removed first, so deleted decks disappear too.
+    static func updateSpotlight(decks: [DeckSummary]) {
+        let state = SpotlightState(enabled: AppGroup.siriAndWidgetsEnabled, titles: decks.map(\.title))
+        guard state != lastSpotlight else { return }
+        lastSpotlight = state
+        let entities = decks.map(DeckEntity.init)
+        Task {
+            do {
+                try await CSSearchableIndex.default().deleteAppEntities(ofType: DeckEntity.self)
+                if state.enabled {
+                    try await CSSearchableIndex.default().indexAppEntities(entities)
+                }
+            } catch {
+                print("😡 ERROR: \(error.localizedDescription) updating decks in Spotlight")
+            }
+        }
+    }
 
     /// Removes the snapshot, for example after signing out, so no one else's cards show.
     static func clear() {

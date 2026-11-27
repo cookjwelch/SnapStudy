@@ -371,3 +371,19 @@ private struct ColdCallSummaryRow: View {
         .padding(.vertical, 4)
     }
 }
+
+extension ColdCallSession {
+    /// A session using the choices saved on the Cold Call setup screen, for when Siri
+    /// starts a cold call and there is no setup screen.
+    static func withSavedSettings(title: String, cards: [Card], store: DeckStore) -> ColdCallSession {
+        let defaults = UserDefaults.standard
+        let length = defaults.object(forKey: LabsKey.coldCallLength) as? Int ?? 8
+        let tone = defaults.string(forKey: LabsKey.coldCallTone).flatMap(ColdCallTone.init(rawValue:)) ?? .supportive
+        let updatesSchedule = defaults.object(forKey: LabsKey.coldCallUpdatesSchedule) as? Bool ?? true
+        let naturalVoice = defaults.bool(forKey: LabsKey.coldCallNaturalVoice)
+        return ColdCallSession(title: title, cards: cards, length: length, tone: tone,
+                               holdToTalk: defaults.bool(forKey: LabsKey.coldCallHoldToTalk),
+                               updatesSchedule: updatesSchedule, store: store,
+                               speech: naturalVoice ? NaturalSpeechIO() : SystemSpeechIO())
+    }
+}

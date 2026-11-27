@@ -48,6 +48,45 @@ struct DueCountIntent: AppIntent {
     }
 }
 
+/// "Cold call me on Fixed Income in SnapStudy": opens straight into a Cold Call
+/// session with the saved Cold Call settings.
+struct ColdCallIntent: AppIntent {
+    static let title: LocalizedStringResource = "Cold Call Me"
+    static let description = IntentDescription("Opens SnapStudy into a spoken Cold Call quiz.")
+    static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
+
+    @Parameter(title: "Deck")
+    var deck: DeckEntity?
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard IntentReplies.isEnabled else { return .result(dialog: "\(IntentReplies.flagOff)") }
+        guard IntentReplies.coldCallEnabled else { return .result(dialog: "\(IntentReplies.coldCallOff)") }
+        let deckId = deck?.id
+        await MainActor.run { AppRouter.shared.pending = .coldCall(deckId: deckId) }
+        if systemContext.currentMode.canContinueInForeground {
+            try await continueInForeground(nil, alwaysConfirm: false)
+        }
+        return .result(dialog: "\(deck.map { "Cold calling you on \($0.title)." } ?? "Cold calling you now.")")
+    }
+}
+
+/// "Open my concept map in SnapStudy".
+struct OpenConceptMapIntent: AppIntent {
+    static let title: LocalizedStringResource = "Open Concept Map"
+    static let description = IntentDescription("Opens the map of how ideas connect across your decks.")
+    static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard IntentReplies.isEnabled else { return .result(dialog: "\(IntentReplies.flagOff)") }
+        guard IntentReplies.conceptMapEnabled else { return .result(dialog: "\(IntentReplies.conceptMapOff)") }
+        await MainActor.run { AppRouter.shared.pending = .conceptMap }
+        if systemContext.currentMode.canContinueInForeground {
+            try await continueInForeground(nil, alwaysConfirm: false)
+        }
+        return .result(dialog: "Opening your concept map.")
+    }
+}
+
 /// The small card Siri shows under its answer: due cards per deck.
 struct DueCountSnippet: View {
     let decks: [DeckSummary]
@@ -87,6 +126,24 @@ struct SnapStudyShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Cards Due",
             systemImageName: "number.circle"
+        )
+        AppShortcut(
+            intent: ColdCallIntent(),
+            phrases: [
+                "Cold call me in \(.applicationName)",
+                "Cold call me on \(\.$deck) in \(.applicationName)",
+            ],
+            shortTitle: "Cold Call Me",
+            systemImageName: "mic.fill"
+        )
+        AppShortcut(
+            intent: OpenConceptMapIntent(),
+            phrases: [
+                "Open my concept map in \(.applicationName)",
+                "Show my \(.applicationName) concept map",
+            ],
+            shortTitle: "Concept Map",
+            systemImageName: "point.3.connected.trianglepath.dotted"
         )
     }
 }

@@ -1,7 +1,9 @@
 import AppIntents
+import CoreSpotlight
 
-/// A deck as Siri, Shortcuts and Spotlight see it.
-struct DeckEntity: AppEntity {
+/// A deck as Siri, Shortcuts and Spotlight see it. IndexedEntity lets the app put
+/// decks into Spotlight, so searching "Fixed Income" on the home screen finds them.
+struct DeckEntity: AppEntity, IndexedEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Deck"
     static let defaultQuery = DeckQuery()
 
@@ -36,5 +38,20 @@ struct DeckQuery: EntityStringQuery {
 
     func suggestedEntities() async throws -> [DeckEntity] {
         decks.map(DeckEntity.init)
+    }
+}
+
+/// What runs when a deck is tapped in Spotlight: open a review of that deck.
+struct OpenDeckIntent: OpenIntent {
+    static let title: LocalizedStringResource = "Open Deck"
+
+    @Parameter(title: "Deck")
+    var target: DeckEntity
+
+    func perform() async throws -> some IntentResult {
+        guard IntentReplies.isEnabled else { return .result() }
+        let deckId = target.id
+        await MainActor.run { AppRouter.shared.pending = .review(deckId: deckId) }
+        return .result()
     }
 }

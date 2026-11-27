@@ -67,8 +67,8 @@ SnapStudy/
   Services/NaturalSpeechIO.swift  Labs: Gemini text-to-speech voice (questions prefetched whole, other lines streamed)
   Services/SpeechAudio.swift      Trims noise after the last word and fades clip edges (pure, tested)
   Models/StudySnapshot.swift      Widget snapshot and widget ratings queue (Foundation only, shared with the widget)
-  Intents/DeckEntity.swift        Deck as an App Entity, plus DeckQuery reading the shared snapshot
-  Intents/StudyIntents.swift      StartReviewIntent, DueCountIntent and the Siri phrases (SnapStudyShortcuts)
+  Intents/DeckEntity.swift        Deck as an App Entity (indexed in Spotlight), DeckQuery, and OpenDeckIntent for Spotlight taps
+  Intents/StudyIntents.swift      Start Review, Cards Due, Cold Call Me, Open Concept Map intents and the Siri phrases
   Intents/IntentReplies.swift     Deck name matching and what Siri says (pure, tested)
   Intents/AppRouter.swift         Hands a route from an intent to RootView
   Intents/WidgetIntents.swift     Widget buttons: Show answer and rating (shared with the widget, App Group only)

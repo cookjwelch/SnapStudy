@@ -40,8 +40,10 @@ struct RootView: View {
     @AppStorage(ReminderSettings.minutesKey) private var reminderMinutes = ReminderSettings.defaultMinutes
     @Environment(\.scenePhase) private var scenePhase
     @State private var router = AppRouter.shared
-    /// A review opened by Siri or Shortcuts.
+    /// Screens opened by Siri, Shortcuts or Spotlight.
     @State private var routedSession: ReviewSession?
+    @State private var routedColdCall: ColdCallSession?
+    @State private var showRoutedConceptMap = false
     @AppStorage(LabsKey.siriAndWidgets) private var siriAndWidgetsEnabled = false
     @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
     @AppStorage(LabsKey.conceptMap) private var conceptMapEnabled = false
@@ -77,6 +79,7 @@ struct RootView: View {
         // shared App Group storage at launch and whenever one changes.
         .onChange(of: [siriAndWidgetsEnabled, coldCallEnabled, conceptMapEnabled], initial: true) {
             SharedDefaults.mirrorLabsFlags()
+            WidgetSync.updateSpotlight(decks: StudySnapshot.load(from: AppGroup.snapshotFile)?.decks ?? [])
         }
         // Ratings given on the widget are applied once the cards have loaded,
         // and again every time the app comes back to the foreground.
@@ -92,6 +95,12 @@ struct RootView: View {
         .onChange(of: store.hasLoadedCards) { openPendingRoute() }
         .fullScreenCover(item: $routedSession) { session in
             ReviewView(session: session)
+        }
+        .fullScreenCover(item: $routedColdCall) { session in
+            ColdCallView(session: session)
+        }
+        .fullScreenCover(isPresented: $showRoutedConceptMap) {
+            ConceptMapView()
         }
     }
 
@@ -112,6 +121,15 @@ struct RootView: View {
                 guard !all.isEmpty else { return }
                 routedSession = ReviewSession(title: "Practice: \(title)", cards: all.shuffled(), isPractice: true)
             }
+        case .coldCall(let deckId):
+            guard coldCallEnabled else { return }
+            let deck = store.decks.first { $0.id == deckId }
+            let cards = deck.map { store.cards(in: $0) } ?? store.cards
+            guard !cards.isEmpty else { return }
+            routedColdCall = ColdCallSession.withSavedSettings(title: deck?.title ?? "All Decks", cards: cards, store: store)
+        case .conceptMap:
+            guard conceptMapEnabled else { return }
+            showRoutedConceptMap = true
         }
     }
 
