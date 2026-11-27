@@ -33,6 +33,8 @@ SnapStudy/
   Models/Models.swift             Deck, Card (with spaced-repetition fields), DraftCard, GeneratedDeck
   Services/Scheduler.swift        Rating enum and the SM-2 scheduler (pure function, no Firebase)
   Services/ReviewStats.swift      Reviews per day for the Stats chart (pure function, no Firebase)
+  Services/ReminderPlanner.swift  Plans daily reminders from card due dates (pure function, no Firebase)
+  Services/ReminderService.swift  Local notifications: permission, schedule, clear
   Services/TextRecognizer.swift   Vision OCR over page images, plus image prep helper
   Services/CardGenerator.swift    Prompt, JSON schema and Gemini call that returns a GeneratedDeck
   Services/AuthService.swift      Email/password auth state
@@ -42,11 +44,13 @@ SnapStudy/
   Views/NewDeckView.swift         Scan or pick pages, OCR, generate, edit drafts, save
   Views/DeckDetailView.swift      Stage stats, study button, card list, delete deck
   Views/StatsView.swift           Swift Charts: cards by stage and reviews per day
+  Views/ReminderSettingsView.swift Reminder on/off toggle and time picker (@AppStorage)
   Views/ReviewView.swift          Flip-card review with Again/Hard/Good/Easy and FlashcardView
   Views/DocumentScannerView.swift VisionKit wrapper
 SnapStudyTests/
   SchedulerTests.swift
   ReviewStatsTests.swift
+  ReminderPlannerTests.swift
 ```
 
 ## Data model
@@ -118,10 +122,10 @@ The starter code for week 1 and most of week 2 was written outside Xcode and has
 - [x] Deleting cards and decks works.
 
 ### Week 3: polish
-- [ ] A daily local notification at a time I choose when cards are due (UserNotifications).
+- [x] A daily local notification at a time I choose when cards are due (UserNotifications).
 - [x] A Stats screen with a Swift Charts chart of cards by stage and reviews per day. Reviews per day needs a small review log (one document per review with cardId, rating and date).
-- [ ] Better empty, loading and error states everywhere. Make the generating step feel fast, for example by showing the page thumbnails while waiting.
-- [ ] Consistent visual style with an app icon, accent color and a launch screen.
+- [x] Better empty, loading and error states everywhere. Make the generating step feel fast, for example by showing the page thumbnails while waiting.
+- [x] Consistent visual style with an app icon, accent color and a launch screen.
 - [ ] Accessibility checks with Dynamic Type and VoiceOver labels on the flashcard and rating buttons.
 
 ### Stretch (only if everything above is solid)
@@ -154,3 +158,4 @@ The starter code for week 1 and most of week 2 was written outside Xcode and has
 - `@DocumentID` fields are ignored when writing, so saving a Card with setData(from:) does not write an id field.
 - In older Firebase SDK versions the AI module was imported as FirebaseAI rather than FirebaseAILogic. Match whatever the installed SDK uses.
 - A batch commit does not finish until the server confirms it, so saving can hang while offline. That is fine for the demo, but show a spinner.
+- The project is on the Blaze plan, so the Gemini Developer API uses the paid tier with prepaid credits. If every Gemini call fails with 429 "prepayment credits are depleted", top up the credits at https://ai.studio/projects (project snapstudy-e0037). No code change is needed.
