@@ -350,11 +350,15 @@ extension NaturalSpeechIO {
                 InlineDataPart(data: wavFile(pcm: pcm, sampleRate: rate), mimeType: "audio/wav"),
                 "Transcribe this audio exactly. Output only the words spoken.")
             let speech = Double(pcm.count / 2) / rate
+            let samples = SpeechAudio.samples(fromPCM16: pcm)
+            let kept = SpeechAudio.endOfSpeech(in: samples, sampleRate: rate)
+            let trimmed = Double(samples.count - kept) / rate
             let one = { (value: Double) in value.formatted(.number.precision(.fractionLength(1))) }
             return """
             First audio after \(one(firstAudio ?? total)) s, all \(chunks) chunks after \(one(total)) s, \(one(speech)) s of speech.
             Format: \(mimeType), \(pcm.count) bytes.
             Loudness of the last 0.5 s (dB, 50 ms steps): \(tailProfile(pcm, sampleRate: rate))
+            Cleanup trims the last \(trimmed.formatted(.number.precision(.fractionLength(2)))) s. After cleanup: \(tailProfile(Data(pcm.prefix(kept * 2)), sampleRate: rate))
             Sent: \(text)
             Heard: \(heard.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "(nothing)")
             """

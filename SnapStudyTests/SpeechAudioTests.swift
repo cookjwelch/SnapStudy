@@ -42,4 +42,24 @@ struct SpeechAudioTests {
         let samples = speechThenHiss(noiseSeconds: 0.5)
         #expect(SpeechAudio.cleaned(samples, sampleRate: rate, isStart: false, isEnd: false) == samples)
     }
+
+    @Test func aShortSoftBurstAfterThePauseIsCut() {
+        // What the voice sends: the last word, a quiet pause, then a soft burst
+        // (about -34 dB for 60 ms), then near silence.
+        let word = (0..<12_000).map { Float(sin(Double($0) * 0.2)) * 0.5 }
+        let pause = [Float](repeating: 0.0005, count: Int(rate * 0.15))
+        let burst = (0..<Int(rate * 0.06)).map { $0.isMultiple(of: 2) ? Float(0.02) : Float(-0.02) }
+        let silence = [Float](repeating: 0, count: Int(rate * 0.2))
+        let cleaned = SpeechAudio.cleaned(word + pause + burst + silence, sampleRate: rate, isStart: false, isEnd: true)
+        #expect(cleaned.count <= word.count + Int(rate * SpeechAudio.tailPadding))
+    }
+
+    @Test func aQuietFinalWordAfterAPauseIsKept() {
+        // A soft but real last word (200 ms long) must not be cut off.
+        let word = (0..<12_000).map { Float(sin(Double($0) * 0.2)) * 0.5 }
+        let pause = [Float](repeating: 0, count: Int(rate * 0.15))
+        let softWord = (0..<Int(rate * 0.2)).map { Float(sin(Double($0) * 0.2)) * 0.03 }
+        let cleaned = SpeechAudio.cleaned(word + pause + softWord, sampleRate: rate, isStart: false, isEnd: true)
+        #expect(cleaned.count >= word.count + pause.count + softWord.count - Int(rate * 0.01))
+    }
 }

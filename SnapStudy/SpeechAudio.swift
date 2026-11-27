@@ -39,21 +39,41 @@ enum SpeechAudio {
         return result
     }
 
-    /// Where to cut: shortly after the last 10 ms slice that isn't quiet.
-    /// A piece with no speech at all is kept as it is.
+    /// A pause this long separates the last word from noise after it.
+    static let pauseBeforeNoise = 0.1
+    /// Sound after that pause only counts as a word if it is this long or this loud
+    /// (about -30 dB). Shorter, softer bursts are the static at the end of a clip.
+    static let shortestWord = 0.15
+    static let softestWordPeak: Float = 0.0316
+
+    /// Where to cut: shortly after the last real word. Quiet hiss, and a short soft
+    /// burst after a pause, are not words. A piece with no speech is kept as it is.
     static func endOfSpeech(in samples: [Float], sampleRate: Double) -> Int {
         let window = max(Int(sampleRate * 0.01), 1)
-        var end = samples.count
-        while end > 0 {
-            let start = max(end - window, 0)
+        let levels = stride(from: 0, to: samples.count, by: window).map { start -> Float in
+            let end = min(start + window, samples.count)
             var sum: Float = 0
             for index in start..<end { sum += samples[index] * samples[index] }
-            if (sum / Float(end - start)).squareRoot() >= quietLevel {
-                return min(samples.count, end + Int(sampleRate * tailPadding))
-            }
-            end = start
+            return (sum / Float(end - start)).squareRoot()
         }
-        return samples.count
+
+        // Group the not-quiet slices into sounds separated by pauses.
+        let pauseSlices = Int(pauseBeforeNoise / 0.01)
+        var sounds: [(first: Int, last: Int, peak: Float)] = []
+        for (slice, level) in levels.enumerated() where level >= quietLevel {
+            if let current = sounds.last, slice - current.last <= pauseSlices {
+                sounds[sounds.count - 1] = (current.first, slice, max(current.peak, level))
+            } else {
+                sounds.append((slice, slice, level))
+            }
+        }
+
+        let isWord = { (sound: (first: Int, last: Int, peak: Float)) in
+            Double(sound.last - sound.first + 1) * 0.01 >= shortestWord || sound.peak >= softestWordPeak
+        }
+        guard let lastWord = sounds.last(where: isWord) else { return samples.count }
+        let end = (lastWord.last + 1) * window
+        return min(samples.count, end + Int(sampleRate * tailPadding))
     }
 
     private static func applyFade(to samples: inout [Float], length: Int, atEnd: Bool) {
