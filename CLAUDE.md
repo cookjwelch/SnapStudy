@@ -55,7 +55,10 @@ SnapStudy/
   Services/ConceptGraphCleaner.swift Cleans the AI graph: aliases, merges, link caps (pure, tested)
   Services/ConceptMastery.swift   Mastery per concept and its color level (pure, tested)
   Views/ConceptMapView.swift      Concept Map screen: load, build, error states (Labs)
-  Views/ConceptMapCanvas.swift    Obsidian-style graph: Canvas drawing, zoom, pan, tap, drag
+  Views/ConceptMapCanvas.swift    Obsidian-style graph: Canvas drawing, zoom, pan, tap, drag, filters
+  Views/ConceptDetailSheet.swift  Concept sheet: mastery ring, connections, cards, study buttons
+  Views/ConceptMapControls.swift  Deck filter chips, legend, accessible weakest-first list view
+  Services/ConceptMapQueries.swift Neighbors, clusters, study plan, weakest-first sort (pure, tested)
   Services/DemoData.swift         DEBUG only: 3 MBA demo decks with simulated study history (tested)
 Demo/live-scan-slide.pdf          Printable slide to scan live in the demo (made by Demo/make_slide_pdf.swift)
   Views/ConceptMapDebugView.swift DEBUG only: fake 30-node graph to check the layout engine
@@ -70,6 +73,7 @@ SnapStudyTests/
   ConceptGraphCleanerTests.swift
   ConceptMasteryTests.swift
   DemoDataTests.swift
+  ConceptMapQueriesTests.swift
 ```
 
 ## Data model

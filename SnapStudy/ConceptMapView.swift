@@ -19,6 +19,10 @@ struct ConceptMapView: View {
     @State private var phase: Phase = .loading
     @State private var map: ConceptMap?
     @State private var selectedId: String?
+    @State private var showList = false
+    /// nil shows every deck; otherwise only the chosen decks stay bright.
+    @State private var deckFilter: Set<String>?
+    @State private var crossCourseOnly = false
 
     var body: some View {
         NavigationStack {
@@ -30,6 +34,15 @@ struct ConceptMapView: View {
                         Button("Close") { dismiss() }
                     }
                     if phase == .ready {
+                        // Map or List. The list is the accessible view and a demo fallback.
+                        ToolbarItem(placement: .principal) {
+                            Picker("View", selection: $showList) {
+                                Text("Map").tag(false)
+                                Text("List").tag(true)
+                            }
+                            .pickerStyle(.segmented)
+                            .fixedSize()
+                        }
                         ToolbarItem(placement: .primaryAction) {
                             Button("Rebuild", systemImage: "arrow.clockwise") {
                                 Task { await build() }
@@ -89,10 +102,65 @@ struct ConceptMapView: View {
             }
         case .ready:
             if let map {
-                ConceptMapCanvas(map: map, cardsById: cardsById, selectedId: $selectedId)
+                readyView(map)
+            }
+        }
+    }
+
+    // MARK: - The map, its filters and its sheet
+
+    private func readyView(_ map: ConceptMap) -> some View {
+        VStack(spacing: 0) {
+            ConceptMapFilterBar(
+                decks: mapDecks(map),
+                deckFilter: $deckFilter,
+                crossCourseOnly: $crossCourseOnly
+            )
+            if showList {
+                ConceptListView(map: map, cardsById: cardsById, deckTitles: deckTitles,
+                                deckFilter: deckFilter, selectedId: $selectedId)
+            } else {
+                ConceptMapCanvas(map: map, cardsById: cardsById, selectedId: $selectedId,
+                                 deckFilter: deckFilter, crossCourseOnly: crossCourseOnly)
                     // A rebuilt map starts a fresh layout.
                     .id(map.builtAt)
+                    .overlay(alignment: .bottomLeading) {
+                        ConceptMapLegend()
+                            .padding()
+                    }
             }
+        }
+        .sheet(isPresented: sheetShown) {
+            if let id = selectedId, let concept = map.nodes.first(where: { $0.id == id }) {
+                ConceptDetailSheet(concept: concept, map: map, cardsById: cardsById,
+                                   deckTitles: deckTitles) { selectedId = $0 }
+                    .presentationDetents([.medium, .large])
+                    // Keep the map usable behind the half-height sheet.
+                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+            }
+        }
+    }
+
+    /// The sheet is open while a concept is selected; closing it clears the selection.
+    private var sheetShown: Binding<Bool> {
+        Binding {
+            selectedId != nil
+        } set: { isShown in
+            if !isShown { selectedId = nil }
+        }
+    }
+
+    private var deckTitles: [String: String] {
+        Dictionary(store.decks.compactMap { deck in deck.id.map { ($0, deck.title) } },
+                   uniquingKeysWith: { first, _ in first })
+    }
+
+    /// The decks that appear in the map, in the order of the home screen.
+    private func mapDecks(_ map: ConceptMap) -> [(id: String, title: String)] {
+        let used = Set(map.nodes.flatMap(\.deckIds))
+        return store.decks.compactMap { deck in
+            guard let id = deck.id, used.contains(id) else { return nil }
+            return (id, deck.title)
         }
     }
 

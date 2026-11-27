@@ -7,6 +7,10 @@ struct ConceptMapCanvas: View {
     let map: ConceptMap
     let cardsById: [String: Card]
     @Binding var selectedId: String?
+    /// Only concepts from these decks stay bright. nil shows every deck.
+    var deckFilter: Set<String>? = nil
+    /// Dims every link except the ones between different courses.
+    var crossCourseOnly = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var layout: ForceLayout
@@ -30,10 +34,13 @@ struct ConceptMapCanvas: View {
     /// How strong the mastery colors are. Below 1 keeps the map soft, like Obsidian.
     static let dotOpacity: Double = 0.55
 
-    init(map: ConceptMap, cardsById: [String: Card], selectedId: Binding<String?>) {
+    init(map: ConceptMap, cardsById: [String: Card], selectedId: Binding<String?>,
+         deckFilter: Set<String>? = nil, crossCourseOnly: Bool = false) {
         self.map = map
         self.cardsById = cardsById
         _selectedId = selectedId
+        self.deckFilter = deckFilter
+        self.crossCourseOnly = crossCourseOnly
 
         let index = Dictionary(uniqueKeysWithValues: map.nodes.enumerated().map { ($1.id, $0) })
         var neighbors: [String: Set<String>] = [:]
@@ -136,7 +143,8 @@ struct ConceptMapCanvas: View {
     private func hitTest(_ location: CGPoint, size: CGSize) -> Int? {
         let s = scale(for: size)
         var best: (index: Int, distance: CGFloat)?
-        for (index, node) in layout.nodes.enumerated() {
+        for (index, node) in layout.nodes.enumerated()
+        where ConceptMapQueries.isVisible(map.nodes[index], deckFilter: deckFilter) {
             let center = toScreen(node.position, size: size)
             let distance = hypot(center.x - location.x, center.y - location.y)
             let reach = max(node.radius * s, 4) + 12
@@ -215,8 +223,11 @@ struct ConceptMapCanvas: View {
             path.move(to: toScreen(layout.nodes[a].position, size: size))
             path.addLine(to: toScreen(layout.nodes[b].position, size: size))
             let touchesSelection = idA == selectedId || idB == selectedId
-            let dimmed = highlighted != nil && !touchesSelection
             let crossCourse = Set(nodes[a].deckIds).isDisjoint(with: nodes[b].deckIds)
+            let filteredOut = !ConceptMapQueries.isVisible(nodes[a], deckFilter: deckFilter)
+                || !ConceptMapQueries.isVisible(nodes[b], deckFilter: deckFilter)
+                || (crossCourseOnly && !crossCourse)
+            let dimmed = filteredOut || (highlighted != nil && !touchesSelection)
             if crossCourse {
                 canvas.stroke(path, with: .color(.accentColor.opacity(dimmed ? 0.1 : 0.8)),
                               style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
@@ -236,7 +247,8 @@ struct ConceptMapCanvas: View {
             let concept = nodes[index]
             let center = toScreen(node.position, size: size)
             let radius = max(node.radius * s, 2.5)
-            let isHighlighted = highlighted?.contains(concept.id) ?? true
+            let isVisible = ConceptMapQueries.isVisible(concept, deckFilter: deckFilter)
+            let isHighlighted = isVisible && (highlighted?.contains(concept.id) ?? true)
             let level = ConceptMastery.level(for: ConceptMastery.mastery(of: concept.cardIds, in: cardsById))
 
             let dot = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius,
@@ -252,7 +264,7 @@ struct ConceptMapCanvas: View {
 
             // The selected concept and its neighbors always get labels.
             let opacity = highlighted.map { $0.contains(concept.id) ? 1 : 0 } ?? labelOpacity
-            if opacity > 0.01 {
+            if opacity > 0.01, isVisible {
                 labels.append((index, center, radius, opacity))
             }
         }

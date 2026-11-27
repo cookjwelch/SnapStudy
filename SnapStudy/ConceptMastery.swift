@@ -25,7 +25,7 @@ enum ConceptMastery {
     static func mastery(of cardIds: [String], in cardsById: [String: Card]) -> Double? {
         let cards = cardIds.compactMap { cardsById[$0] }
         guard cards.contains(where: { $0.lastReviewed != nil }) else { return nil }
-        return cards.map(score).reduce(0, +) / Double(cards.count)
+        return cards.map { score(for: $0) }.reduce(0, +) / Double(cards.count)
     }
 
     static func level(for mastery: Double?) -> MasteryLevel {
