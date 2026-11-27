@@ -7,13 +7,38 @@ struct ReviewView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.theme) private var theme
 
     @State private var queue: [Card] = []
     @State private var showAnswer = false
     @State private var reviewedCount = 0
     @State private var didLoad = false
+    /// Heights only: a haptic after each rating, and a gold shimmer after a good one.
+    @State private var feedbackCount = 0
+    @State private var lastWasSuccess = false
+    @State private var shimmerCount = 0
 
     var body: some View {
+        Group {
+            if theme.isClassic {
+                classicBody
+            } else {
+                heightsBody
+            }
+        }
+        .onAppear {
+            guard !didLoad else { return }
+            queue = session.cards
+            didLoad = true
+        }
+        // A success tap on Good and Easy, a light tap on Again and Hard. Classic stays silent.
+        .sensoryFeedback(trigger: feedbackCount) { _, _ in
+            theme.isClassic ? nil : (lastWasSuccess ? .success : .impact(weight: .light))
+        }
+    }
+
+    /// Today's look, unchanged.
+    private var classicBody: some View {
         NavigationStack {
             // At the largest text sizes the screen may not fit, so let it scroll.
             Group {
@@ -29,11 +54,6 @@ struct ReviewView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }
                 }
-            }
-            .onAppear {
-                guard !didLoad else { return }
-                queue = session.cards
-                didLoad = true
             }
         }
     }
@@ -97,6 +117,82 @@ struct ReviewView: View {
         .animation(.easeInOut(duration: 0.2), value: showAnswer)
     }
 
+    /// The Heights look: maroon header band, ivory page, the card with its gold bar.
+    private var heightsBody: some View {
+        VStack(spacing: 0) {
+            HeightsReviewHeader(
+                title: session.title,
+                position: queue.isEmpty ? nil : (reviewedCount + 1, reviewedCount + queue.count),
+                reviewed: reviewedCount,
+                onClose: { dismiss() })
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    ScrollView { heightsContent }
+                } else {
+                    heightsContent
+                }
+            }
+        }
+        .background(theme.background.ignoresSafeArea())
+    }
+
+    private var heightsContent: some View {
+        VStack(spacing: 20) {
+            if let card = queue.first {
+                if session.isPractice {
+                    Label("Practice: your schedule won't change", systemImage: "info.circle")
+                        .font(.footnote)
+                        .foregroundStyle(theme.textMuted)
+                }
+
+                Spacer(minLength: 0)
+
+                FlashcardView(card: card, showAnswer: $showAnswer)
+                    .id(card.id)
+                    .overlay { HeightsShimmer(trigger: shimmerCount) }
+
+                Spacer(minLength: 0)
+
+                VStack(spacing: 14) {
+                    if showAnswer {
+                        Group {
+                            if session.isPractice {
+                                practiceButtons(for: card)
+                            } else {
+                                ratingButtons(for: card)
+                            }
+                        }
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    } else {
+                        Button {
+                            showAnswer = true
+                        } label: {
+                            // As tall as the rating tiles, so the card doesn't move when they appear.
+                            Text("Show Answer").frame(maxWidth: .infinity, minHeight: 36)
+                        }
+                        .themedPrimaryButton()
+                    }
+                    Text(session.isPractice ? "Keep climbing" : "Keep climbing · \(store.dueCards().count) due today")
+                        .font(theme.display(15, relativeTo: .subheadline, weight: .italic))
+                        .foregroundStyle(theme.textMuted)
+                }
+            } else if didLoad {
+                HeightsSessionComplete(
+                    title: session.isPractice ? "Practice done" : "Session complete",
+                    message: completionMessage,
+                    onDone: { dismiss() })
+            }
+        }
+        .padding(20)
+        .animation(.easeInOut(duration: 0.2), value: showAnswer)
+    }
+
+    private var completionMessage: String {
+        session.isPractice
+            ? "You went through every card. Your schedule wasn't changed."
+            : "You reviewed \(reviewedCount) \(reviewedCount == 1 ? "card" : "cards"). Come back when more are due."
+    }
+
     /// One row of four buttons normally, a 2 by 2 grid at the largest text sizes
     /// so the labels don't get squeezed.
     @ViewBuilder
@@ -122,15 +218,17 @@ struct ReviewView: View {
             rate(rating, card)
         } label: {
             VStack(spacing: 2) {
-                Text(rating.label).bold()
+                // Heights uses 15 pt bold over 12 pt, as in the mockup.
+                Text(rating.label)
+                    .font(theme.isClassic ? nil : .subheadline)
+                    .bold()
                 Text(interval)
-                    .font(.caption2)
+                    .font(theme.isClassic ? .caption2 : .caption)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
         }
-        .buttonStyle(.bordered)
-        .tint(rating.color)
+        .ratingButton(rating)
         // VoiceOver reads a full sentence, e.g. "Good. Next review in 1 day."
         .accessibilityLabel("\(rating.label). Next review in \(interval == "10 min" ? "10 minutes" : interval).")
     }
@@ -145,7 +243,7 @@ struct ReviewView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
             }
-            .tint(.red)
+            .ratingButton(.again)
             .accessibilityLabel("Again. Show this card again later in practice.")
 
             Button {
@@ -155,9 +253,8 @@ struct ReviewView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
             }
-            .tint(.green)
+            .ratingButton(.good)
         }
-        .buttonStyle(.bordered)
     }
 
     private func rate(_ rating: Rating, _ card: Card) {
@@ -167,6 +264,7 @@ struct ReviewView: View {
             queue.append(updated)
         }
         reviewedCount += 1
+        celebrate(success: rating == .good || rating == .easy)
         resetToQuestion()
     }
 
@@ -177,7 +275,19 @@ struct ReviewView: View {
             queue.append(card)
         }
         reviewedCount += 1
+        celebrate(success: gotIt)
         resetToQuestion()
+    }
+
+    /// Heights only: the haptic, plus the shimmer when the answer was good
+    /// (skipped with Reduce Motion on).
+    private func celebrate(success: Bool) {
+        guard !theme.isClassic else { return }
+        lastWasSuccess = success
+        feedbackCount += 1
+        if success && !reduceMotion {
+            shimmerCount += 1
+        }
     }
 
     /// Back to the question side without playing the flip animation.
@@ -195,14 +305,15 @@ struct FlashcardView: View {
     @Binding var showAnswer: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.theme) private var theme
 
     var body: some View {
         // The card is as tall as its longer side. At the largest text sizes, pin the text
         // to the top so a short question doesn't start halfway down the screen.
         ZStack(alignment: dynamicTypeSize.isAccessibilitySize ? .top : .center) {
-            face(label: "QUESTION", text: card.front)
+            side(showingAnswer: false)
                 .opacity(showAnswer ? 0 : 1)
-            face(label: "ANSWER", text: card.back)
+            side(showingAnswer: true)
                 .opacity(showAnswer ? 1 : 0)
                 .rotation3DEffect(.degrees(reduceMotion ? 0 : 180), axis: (x: 0, y: 1, z: 0))
         }
@@ -215,6 +326,21 @@ struct FlashcardView: View {
         .accessibilityHint(showAnswer ? "Double tap to show the question." : "Double tap to show the answer.")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { showAnswer.toggle() }
+    }
+
+    /// Classic shows one label and text per side. Heights repeats the question
+    /// above the answer on the back, as in the mockup.
+    @ViewBuilder
+    private func side(showingAnswer: Bool) -> some View {
+        if theme.isClassic {
+            if showingAnswer {
+                face(label: "ANSWER", text: card.back)
+            } else {
+                face(label: "QUESTION", text: card.front)
+            }
+        } else {
+            HeightsCardFace(card: card, showsAnswer: showingAnswer)
+        }
     }
 
     private func face(label: String, text: String) -> some View {
@@ -233,16 +359,5 @@ struct FlashcardView: View {
                 .fill(Color(.secondarySystemBackground))
                 .shadow(color: .black.opacity(0.08), radius: 12, y: 6)
         )
-    }
-}
-
-extension Rating {
-    var color: Color {
-        switch self {
-        case .again: .red
-        case .hard: .orange
-        case .good: .green
-        case .easy: .blue
-        }
     }
 }
