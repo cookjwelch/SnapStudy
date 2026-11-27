@@ -93,11 +93,15 @@ struct RootView: View {
         // and the cards have loaded, then opens.
         .onChange(of: router.pending, initial: true) { openPendingRoute() }
         .onChange(of: store.hasLoadedCards) { openPendingRoute() }
+        // .id gives each new session a fresh screen. Without it, starting a different
+        // deck while a review is open kept the old deck's cards under the new title.
         .fullScreenCover(item: $routedSession) { session in
             ReviewView(session: session)
+                .id(session.id)
         }
         .fullScreenCover(item: $routedColdCall) { session in
             ColdCallView(session: session)
+                .id(session.id)
         }
         .fullScreenCover(isPresented: $showRoutedConceptMap) {
             ConceptMapView()
@@ -109,6 +113,11 @@ struct RootView: View {
     private func openPendingRoute() {
         guard let route = router.pending, auth.uid != nil, store.hasLoadedCards else { return }
         router.pending = nil
+        // Only one screen opened by Siri at a time.
+        routedSession = nil
+        routedColdCall?.end()
+        routedColdCall = nil
+        showRoutedConceptMap = false
         switch route {
         case .review(let deckId):
             let deck = store.decks.first { $0.id == deckId }
