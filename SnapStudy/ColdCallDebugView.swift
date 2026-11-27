@@ -78,6 +78,7 @@ struct ColdCallDebugView: View {
         Section {
             if voiceAllowed {
                 Toggle("Hold to talk", isOn: $holdToTalk)
+                LabeledContent("Voice", value: speech.voiceDescription)
                 Button("Read the question aloud") {
                     Task { await speech.speak(pendingFollowUp ?? card?.front ?? "") }
                 }

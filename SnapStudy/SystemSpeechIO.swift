@@ -61,6 +61,17 @@ final class SystemSpeechIO: NSObject, SpeechIO {
     @ObservationIgnored private var speakContinuation: CheckedContinuation<Void, Never>?
     @ObservationIgnored private var previousSession: (category: AVAudioSession.Category, mode: AVAudioSession.Mode, options: AVAudioSession.CategoryOptions)?
 
+    /// The voice in use, like "Ava (Premium)". Siri voices are never offered to apps.
+    var voiceDescription: String {
+        guard let voice else { return "System default" }
+        let quality = switch voice.quality {
+        case .premium: "Premium"
+        case .enhanced: "Enhanced"
+        default: "Default"
+        }
+        return "\(voice.name) (\(quality))"
+    }
+
     override init() {
         super.init()
         synthesizer.delegate = self
