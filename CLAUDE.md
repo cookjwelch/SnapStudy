@@ -60,8 +60,11 @@ SnapStudy/
   Views/ConceptMapControls.swift  Deck filter chips, legend, accessible weakest-first list view
   Services/ConceptMapQueries.swift Neighbors, clusters, study plan, weakest-first sort (pure, tested)
   Services/DemoData.swift         DEBUG only: 3 MBA demo decks with simulated study history (tested)
+  Services/ColdCallPolicy.swift   Cold Call rules: give-ups, one follow-up per card, final rating (tested)
+  Services/ColdCallGrader.swift   Gemini call that grades a spoken answer, with professor tones
 Demo/live-scan-slide.pdf          Printable slide to scan live in the demo (made by Demo/make_slide_pdf.swift)
   Views/ConceptMapDebugView.swift DEBUG only: fake 30-node graph to check the layout engine
+  Views/ColdCallDebugView.swift   DEBUG only: grade a typed answer to check the grader and follow-ups
   Views/ReviewView.swift          Flip-card review with Again/Hard/Good/Easy and FlashcardView
   Views/DocumentScannerView.swift VisionKit wrapper
 SnapStudyTests/

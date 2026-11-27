@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(LabsKey.conceptMap) private var conceptMapEnabled = false
+    @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
 
     var body: some View {
         NavigationStack {
@@ -22,6 +23,21 @@ struct SettingsView: View {
                     if conceptMapEnabled {
                         NavigationLink("Layout preview (debug)") {
                             ConceptMapDebugView()
+                        }
+                    }
+                    #endif
+                    Toggle(isOn: $coldCallEnabled) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Cold Call")
+                            Text("A professor quizzes you out loud and grades your answer.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    #if DEBUG
+                    if coldCallEnabled {
+                        NavigationLink("Grading preview (debug)") {
+                            ColdCallDebugView()
                         }
                     }
                     #endif
