@@ -54,6 +54,7 @@ struct ReviewLog: Identifiable, Codable, Hashable {
     var source: String? = nil
 
     static let coldCallSource = "coldCall"
+    static let widgetSource = "widget"
 }
 
 /// A card the AI generated that the user hasn't saved yet.

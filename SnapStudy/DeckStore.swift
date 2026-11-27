@@ -12,16 +12,24 @@ enum StoreError: LocalizedError {
 @MainActor
 @Observable
 final class DeckStore {
-    private(set) var decks: [Deck] = []
-    private(set) var cards: [Card] = []
+    private(set) var decks: [Deck] = [] {
+        didSet { scheduleWidgetSnapshot() }
+    }
+    private(set) var cards: [Card] = [] {
+        didSet { scheduleWidgetSnapshot() }
+    }
     private(set) var reviews: [ReviewLog] = []
     /// False until Firestore sends the first list of decks, so the home screen
     /// can show "Loading" instead of flashing "No decks yet".
     private(set) var hasLoadedDecks = false
+    /// False until Firestore sends the first list of cards, so widget ratings
+    /// aren't applied before the cards they belong to have arrived.
+    private(set) var hasLoadedCards = false
     var errorMessage: String?
 
     @ObservationIgnored private var listeners: [ListenerRegistration] = []
     @ObservationIgnored private var uid: String?
+    @ObservationIgnored private var widgetSnapshotTask: Task<Void, Never>?
 
     private var db: Firestore { Firestore.firestore() }
 
@@ -64,6 +72,7 @@ final class DeckStore {
                             return
                         }
                         self.cards = snapshot?.documents.compactMap { try? $0.data(as: Card.self) } ?? []
+                        self.hasLoadedCards = true
                     }
                 }
         )
@@ -94,6 +103,45 @@ final class DeckStore {
         cards = []
         reviews = []
         hasLoadedDecks = false
+        hasLoadedCards = false
+        // Signed out: the widget must not keep showing this account's cards.
+        widgetSnapshotTask?.cancel()
+        widgetSnapshotTask = nil
+        WidgetSync.clear()
+    }
+
+    // MARK: - Widget
+
+    /// Rewrites the widget's snapshot at most once every 2 seconds, so a burst of
+    /// changes (like a review session) doesn't redraw the widget over and over.
+    private func scheduleWidgetSnapshot() {
+        guard uid != nil, widgetSnapshotTask == nil else { return }
+        widgetSnapshotTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard let self, !Task.isCancelled, self.uid != nil else { return }
+            self.widgetSnapshotTask = nil
+            WidgetSync.write(decks: self.decks, cards: self.cards)
+        }
+    }
+
+    /// Applies ratings given on the widget while the app was closed, then removes
+    /// them from the queue. Runs at launch and each time the app comes back.
+    func drainPendingRatings() {
+        guard hasLoadedCards else { return }
+        let queue = PendingRatingQueue(defaults: SharedDefaults.shared)
+        let entries = queue.all()
+        guard !entries.isEmpty else { return }
+        let existing = Set(cards.compactMap(\.id))
+        for entry in PendingRatingQueue.resolve(entries, existingCardIds: existing) {
+            guard let card = cards.first(where: { $0.id == entry.cardId }) else { continue }
+            guard let rating = Rating(rawValue: entry.rating) else {
+                print("😡 ERROR: Unknown widget rating \(entry.rating) for card \(entry.cardId)")
+                continue
+            }
+            record(rating, for: card, source: ReviewLog.widgetSource, at: entry.ratedAt)
+        }
+        // Everything read is handled, including duplicates and deleted cards.
+        queue.remove(entries)
     }
 
     // MARK: - Queries
@@ -135,20 +183,20 @@ final class DeckStore {
     /// Applies a rating, updates the UI right away, saves to Firestore,
     /// and returns the updated card.
     @discardableResult
-    func record(_ rating: Rating, for card: Card, source: String? = nil) -> Card {
-        let updated = Scheduler.review(card, rating: rating)
+    func record(_ rating: Rating, for card: Card, source: String? = nil, at date: Date = .now) -> Card {
+        let updated = Scheduler.review(card, rating: rating, now: date)
         if let index = cards.firstIndex(where: { $0.id == card.id }) {
             cards[index] = updated
         }
         save(updated)
-        logReview(rating, for: card, source: source)
+        logReview(rating, for: card, source: source, at: date)
         return updated
     }
 
     /// Saves one review log entry for the Stats chart.
-    private func logReview(_ rating: Rating, for card: Card, source: String?) {
+    private func logReview(_ rating: Rating, for card: Card, source: String?, at date: Date) {
         guard let uid, let cardId = card.id else { return }
-        let log = ReviewLog(id: nil, cardId: cardId, deckId: card.deckId, rating: rating.rawValue, date: .now, source: source)
+        let log = ReviewLog(id: nil, cardId: cardId, deckId: card.deckId, rating: rating.rawValue, date: date, source: source)
         do {
             try userRef(uid).collection("reviews").addDocument(from: log)
         } catch {

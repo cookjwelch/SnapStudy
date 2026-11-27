@@ -38,6 +38,7 @@ struct RootView: View {
     @Environment(DeckStore.self) private var store
     @AppStorage(ReminderSettings.enabledKey) private var remindersOn = false
     @AppStorage(ReminderSettings.minutesKey) private var reminderMinutes = ReminderSettings.defaultMinutes
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage(LabsKey.siriAndWidgets) private var siriAndWidgetsEnabled = false
     @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
     @AppStorage(LabsKey.conceptMap) private var conceptMapEnabled = false
@@ -73,6 +74,14 @@ struct RootView: View {
         // shared App Group storage at launch and whenever one changes.
         .onChange(of: [siriAndWidgetsEnabled, coldCallEnabled, conceptMapEnabled], initial: true) {
             SharedDefaults.mirrorLabsFlags()
+        }
+        // Ratings given on the widget are applied once the cards have loaded,
+        // and again every time the app comes back to the foreground.
+        .onChange(of: store.hasLoadedCards) {
+            store.drainPendingRatings()
+        }
+        .onChange(of: scenePhase) {
+            if scenePhase == .active { store.drainPendingRatings() }
         }
     }
 

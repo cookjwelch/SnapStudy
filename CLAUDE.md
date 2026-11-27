@@ -66,6 +66,8 @@ SnapStudy/
   Views/ColdCallMicControls.swift Level meter and the answer button (tap or Hold to talk)
   Services/NaturalSpeechIO.swift  Labs: Gemini text-to-speech voice (streamed, next question prefetched)
   Services/SpeechAudio.swift      Trims noise after the last word and fades clip edges (pure, tested)
+  Models/StudySnapshot.swift      Widget snapshot and widget ratings queue (Foundation only, shared with the widget)
+  Services/WidgetSync.swift       Builds the snapshot from decks and cards, writes it, reloads widgets
   Services/ColdCallSession.swift  Cold Call state machine: queue, questions, follow-ups, ratings
   Views/ColdCallView.swift        Cold Call setup, live session screen, verdict chip and summary
 Demo/live-scan-slide.pdf          Printable slide to scan live in the demo (made by Demo/make_slide_pdf.swift)
@@ -85,6 +87,8 @@ SnapStudyTests/
   ConceptMapQueriesTests.swift
   ColdCallPolicyTests.swift
   SpeechAudioTests.swift
+  SharedDefaultsTests.swift
+  StudySnapshotTests.swift
 ```
 
 ## Data model
@@ -97,6 +101,8 @@ users/{uid}/cards/{cardId}   deckId, front, back, ease, interval, reps, lapses, 
 users/{uid}/reviews/{reviewId} cardId, deckId, rating, date, source (one per rating, for the Stats chart; source is "coldCall" or missing)
 users/{uid}/conceptMaps/current  one ConceptMap document (Labs: Concept Map)
 ```
+
+The App Group `group.com.cook.SnapStudy` holds what the widget and intents need: the mirrored Labs flags, the `StudySnapshot` (due count and next 10 due cards) and the queue of ratings given on the widget. The app drains that queue at launch and on foreground, logging each with `source: "widget"`.
 
 Cards are stored flat under the user (not nested under decks) so "due today across all decks" stays a simple query. DeckStore keeps everything in memory with real-time snapshot listeners and filters locally. Data per user is small, so this is fine.
 
