@@ -170,44 +170,32 @@ final class NaturalSpeechIO: SpeechIO {
         buffersPlaying = 0
         allScheduled = false
         let task = Task { () -> Bool in
-            var held: [Float] = []
-            var rate = Self.defaultSampleRate
-            var isFirst = true
-            var receivedAudio = false
+            var assembler: StreamAssembler?
             do {
                 for try await response in try model.generateContentStream(text) {
                     for part in response.candidates.first?.content.parts ?? [] {
                         guard let audio = part as? InlineDataPart, audio.mimeType.hasPrefix("audio/") else { continue }
-                        if !receivedAudio {
-                            rate = Self.sampleRate(from: audio.mimeType)
+                        if assembler == nil {
+                            let rate = Self.sampleRate(from: audio.mimeType)
                             guard rewire(for: rate) else { return false }
-                            receivedAudio = true
+                            assembler = StreamAssembler(sampleRate: rate, holdBackSeconds: Self.streamHoldBack)
                         }
                         if stopRequested { return true }
-                        held += SpeechAudio.samples(fromPCM16: audio.data)
-                        // Play everything older than the held-back window.
-                        let holdBack = Int(rate * Self.streamHoldBack)
-                        if held.count > holdBack {
-                            let ready = Array(held.prefix(held.count - holdBack))
-                            held.removeFirst(ready.count)
-                            schedule(SpeechAudio.cleaned(ready, sampleRate: rate, isStart: isFirst, isEnd: false),
-                                     sampleRate: rate)
-                            isFirst = false
+                        if let ready = assembler?.add(SpeechAudio.samples(fromPCM16: audio.data)), let rate = assembler?.sampleRate {
+                            schedule(ready, sampleRate: rate)
                         }
                     }
                 }
             } catch {
                 print("😡 ERROR: \(error) streaming natural voice audio")
                 // Keep whatever already played. With no audio at all, the iPhone voice takes over.
-                if !receivedAudio { return false }
+                if assembler == nil { return false }
             }
-            guard receivedAudio else { return false }
+            guard var assembler else { return false }
             // After a stop, the held-back tail must not play at the start of the next line.
             if stopRequested || Task.isCancelled { return true }
-            // If words already played, a held-back tail with no words is only noise.
-            schedule(SpeechAudio.cleaned(held, sampleRate: rate, isStart: isFirst, isEnd: true, keepIfNoWords: isFirst),
-                     sampleRate: rate)
-            scheduleSilence(sampleRate: rate)
+            schedule(assembler.finish(), sampleRate: assembler.sampleRate)
+            scheduleSilence(sampleRate: assembler.sampleRate)
             return true
         }
         streamTask = task
@@ -414,6 +402,66 @@ extension NaturalSpeechIO {
         }
         let head = pcm.prefix(8).map { String(format: "%02x", $0) }.joined(separator: " ")
         return levels.joined(separator: ", ") + ". First bytes: " + head
+    }
+
+    /// Debug check for static: runs real voice audio through exactly what the app
+    /// plays (streamed with hold-back, and whole for prefetched lines) and measures
+    /// the ending of each line. One result line per spoken line and path.
+    static func staticCheck() async -> String {
+        let lines = [
+            "Walk me through it: what is net present value, and why do we discount future cash flows?",
+            "Spot on. You nailed the key idea.",
+            "Not quite. The key idea is that a dollar today is worth more than a dollar tomorrow.",
+            "Which cash flows would you include?",
+            "Good. Now tell me how the weighted average cost of capital fits in.",
+            "No problem. The answer is: current assets minus current liabilities.",
+        ]
+        let voice = FirebaseAI.firebaseAI(backend: .googleAI()).generativeModel(
+            modelName: modelName,
+            generationConfig: GenerationConfig(responseModalities: [.audio], speechConfig: SpeechConfig(voiceName: voiceName)),
+            requestOptions: RequestOptions(timeout: 20))
+        var report: [String] = []
+        for (number, line) in lines.enumerated() {
+            do {
+                // Streamed, the way feedback and follow-ups play.
+                var assembler: StreamAssembler?
+                var pieces: [[Float]] = []
+                var raw: [Float] = []
+                for try await response in try voice.generateContentStream(line) {
+                    for part in response.candidates.first?.content.parts ?? [] {
+                        guard let audio = part as? InlineDataPart, audio.mimeType.hasPrefix("audio/") else { continue }
+                        if assembler == nil {
+                            assembler = StreamAssembler(sampleRate: sampleRate(from: audio.mimeType),
+                                                        holdBackSeconds: streamHoldBack)
+                        }
+                        let samples = SpeechAudio.samples(fromPCM16: audio.data)
+                        raw += samples
+                        if let ready = assembler?.add(samples) { pieces.append(ready) }
+                    }
+                }
+                guard var assembler else {
+                    report.append("\(number + 1). No audio came back.")
+                    continue
+                }
+                pieces.append(assembler.finish())
+                let rate = assembler.sampleRate
+                let streamed = SpeechAudio.check(pieces: pieces, sampleRate: rate)
+                // Whole, the way prefetched questions play.
+                let whole = SpeechAudio.check(
+                    pieces: [SpeechAudio.cleaned(raw, sampleRate: rate, isStart: true, isEnd: true)], sampleRate: rate)
+                let untouched = SpeechAudio.check(pieces: [raw], sampleRate: rate)
+                report.append("\(number + 1). " + describe(streamed, "streamed") + " | " + describe(whole, "whole")
+                              + " | raw tail \(Int(untouched.tailPeakDecibels)) dB")
+            } catch {
+                report.append("\(number + 1). Error: \(error.localizedDescription)")
+            }
+        }
+        return report.joined(separator: "\n")
+    }
+
+    private static func describe(_ check: SpeechAudio.PlaybackCheck, _ path: String) -> String {
+        let mark = check.soundsClean ? "OK" : "STATIC?"
+        return "\(path) \(mark): tail \(Int(check.tailPeakDecibels)) dB, last \(String(format: "%.4f", check.lastSample)), join \(String(format: "%.1f", check.worstJoin))"
     }
 
     /// Wraps raw 16-bit mono PCM in a WAV header so another model can listen to it.

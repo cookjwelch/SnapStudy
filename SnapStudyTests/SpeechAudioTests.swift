@@ -73,3 +73,50 @@ struct SpeechAudioTests {
         #expect(SpeechAudio.cleaned(staticOnly, sampleRate: rate, isStart: true, isEnd: true).count == staticOnly.count)
     }
 }
+
+struct StreamAssemblerTests {
+    let rate = 24_000.0
+
+    func tone(_ seconds: Double, amplitude: Float = 0.5) -> [Float] {
+        (0..<Int(rate * seconds)).map { Float(sin(Double($0) * 0.2)) * amplitude }
+    }
+
+    func hiss(_ seconds: Double) -> [Float] {
+        (0..<Int(rate * seconds)).map { $0.isMultiple(of: 2) ? Float(0.02) : Float(-0.02) }
+    }
+
+    /// Splits audio into 70 ms pieces, like the voice stream.
+    func chunks(_ samples: [Float]) -> [[Float]] {
+        stride(from: 0, to: samples.count, by: 1_680).map { Array(samples[$0..<min($0 + 1_680, samples.count)]) }
+    }
+
+    func play(_ samples: [Float]) -> [[Float]] {
+        var assembler = StreamAssembler(sampleRate: rate, holdBackSeconds: 0.6)
+        var pieces = chunks(samples).compactMap { assembler.add($0) }
+        pieces.append(assembler.finish())
+        return pieces
+    }
+
+    @Test func nothingIsLostOrDuplicatedInTheMiddle() {
+        let speech = tone(2)
+        let played = play(speech).flatMap { $0 }
+        // Everything up to the last word is kept, in order.
+        #expect(Array(played.prefix(24_000)).dropFirst(200) == Array(speech.prefix(24_000)).dropFirst(200))
+    }
+
+    @Test func staticAfterTheLastWordIsGoneAndTheLineEndsSilent() {
+        // A word, a pause, then static longer than the hold-back window.
+        let pieces = play(tone(1.5) + [Float](repeating: 0.0005, count: Int(rate * 0.15)) + hiss(0.8))
+        let check = SpeechAudio.check(pieces: pieces, sampleRate: rate)
+        #expect(check.lastSample == 0)
+        #expect(check.worstJoin < 10)
+    }
+
+    @Test func checkFlagsANoisyEndingAndAHardCut() {
+        let noisy = SpeechAudio.check(pieces: [tone(1) + hiss(0.3)], sampleRate: rate)
+        #expect(!noisy.soundsClean)
+        let clean = SpeechAudio.check(pieces: [SpeechAudio.cleaned(tone(1), sampleRate: rate, isStart: true, isEnd: true)],
+                                      sampleRate: rate)
+        #expect(clean.lastSample == 0)
+    }
+}
