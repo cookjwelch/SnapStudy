@@ -1,0 +1,36 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedInAs(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // A usage counter may go up by 0 or 1 per write and never past its daily limit.
+    // The limits repeat BetaConfig.swift. Change both together.
+    function counterOk(field, limit) {
+      let after = request.resource.data.get(field, 0);
+      let before = resource == null ? 0 : resource.data.get(field, 0);
+      return after is int && after >= before && after - before <= 1 && after <= limit;
+    }
+
+    match /users/{uid} {
+      allow read, write: if signedInAs(uid);
+
+      // Everything a person stores, except the usage counters below.
+      match /{collection}/{document=**} {
+        allow read, write: if signedInAs(uid) && collection != 'usage';
+      }
+
+      // Daily AI request counters. Deleting is allowed so account deletion can clear them.
+      match /usage/{day} {
+        allow read, delete: if signedInAs(uid);
+        allow create, update: if signedInAs(uid)
+          && request.resource.data.keys().hasOnly(['deckGenerations', 'conceptMapBuilds', 'coldCallGrades'])
+          && counterOk('deckGenerations', 15)
+          && counterOk('conceptMapBuilds', 3)
+          && counterOk('coldCallGrades', 150);
+      }
+    }
+  }
+}

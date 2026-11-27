@@ -42,6 +42,9 @@ SnapStudy/
   Services/AuthService.swift      Email, guest (anonymous) auth state, and guest to account upgrade
   App/BetaConfig.swift            Beta switches: guestModeEnabled, privacy policy URL
   App/GuestFlow.swift             Which screen to show and when the guest banner appears (pure, tested)
+  Services/AIClient.swift         The one shared Gemini connection (limited-use App Check tokens)
+  Services/AppCheckSetup.swift    App Check: debug provider in debug builds, App Attest with DeviceCheck fallback in release
+  Services/UsageLimiter.swift     Daily AI limits per user in users/{uid}/usage/{day} (rules pure, tested)
   Views/WelcomeView.swift         First screen: Try it now (guest) or I have an account
   Views/CreateAccountView.swift   Guest to account sheet, plus the home screen guest banner
   Services/DeckStore.swift        Firestore listeners, queries (due cards, stage counts), writes
@@ -109,6 +112,8 @@ SnapStudyTests/
   IntentRepliesTests.swift
   ThemeTests.swift
   GuestFlowTests.swift
+  AccountDeletionTests.swift
+  UsageLimiterTests.swift
 ```
 
 ## Data model
@@ -120,6 +125,7 @@ users/{uid}/decks/{deckId}   title, createdAt, sourcePageCount
 users/{uid}/cards/{cardId}   deckId, front, back, ease, interval, reps, lapses, dueDate, lastReviewed
 users/{uid}/reviews/{reviewId} cardId, deckId, rating, date, source (one per rating, for the Stats chart; source is "coldCall" or missing)
 users/{uid}/conceptMaps/current  one ConceptMap document (Labs: Concept Map)
+users/{uid}/usage/{yyyy-MM-dd}  deckGenerations, conceptMapBuilds, coldCallGrades (daily AI counters; rules in firestore.rules)
 ```
 
 The App Group `group.com.cook.SnapStudy` holds what the widget and intents need: the mirrored Labs flags (UserDefaults), and two JSON files in the group folder: `StudySnapshot.json` (due count and next 10 due cards) and `PendingRatings.json` (ratings given on the widget). Files, not UserDefaults, because UserDefaults reaches disk a few seconds late and the widget then redraws one tap behind. The app drains that queue at launch and on foreground, logging each with `source: "widget"`.

@@ -80,9 +80,11 @@ enum ColdCallGrader {
         Ignore filler words and small transcription errors.
         """
 
+        try await UsageLimiter.consume(.coldCallGrade)
+
         for modelName in [CardGenerator.modelName, CardGenerator.backupModelName] {
             do {
-                let model = FirebaseAI.firebaseAI(backend: .googleAI()).generativeModel(
+                let model = AIClient.shared.generativeModel(
                     modelName: modelName,
                     generationConfig: GenerationConfig(responseMIMEType: "application/json", responseSchema: schema,
                                                        thinkingConfig: thinking),
@@ -137,7 +139,7 @@ enum ColdCallGrader {
         // Only the main model with a short timeout: if it is slow, the raw card fronts are fine.
         for modelName in [CardGenerator.modelName] {
             do {
-                let model = FirebaseAI.firebaseAI(backend: .googleAI()).generativeModel(
+                let model = AIClient.shared.generativeModel(
                     modelName: modelName,
                     generationConfig: GenerationConfig(responseMIMEType: "application/json", responseSchema: questionsSchema,
                                                        thinkingConfig: thinking),

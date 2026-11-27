@@ -53,7 +53,7 @@ enum CardGenerator {
 
     /// The first attempt uses the main model, the retry uses the backup.
     private static let models = [modelName, backupModelName].map { name in
-        FirebaseAI.firebaseAI(backend: .googleAI()).generativeModel(
+        AIClient.shared.generativeModel(
             modelName: name,
             generationConfig: GenerationConfig(
                 temperature: 0.4,
@@ -73,6 +73,9 @@ enum CardGenerator {
         guard !images.isEmpty || source.trimmingCharacters(in: .whitespacesAndNewlines).count > 40 else {
             throw GenerationError.notEnoughText
         }
+
+        // Counts against the daily limit. Throws a friendly message once it is used up.
+        try await UsageLimiter.consume(.deckGeneration)
 
         let imageRule = images.isEmpty ? "" : """
 

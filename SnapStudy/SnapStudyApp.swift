@@ -15,8 +15,7 @@ struct SnapStudyApp: App {
         // App Check proves requests come from this app. The debug provider prints a
         // token in the console that gets registered in the Firebase console.
         // It has to be set before FirebaseApp.configure().
-        let providerFactory = AppCheckDebugProviderFactory()
-        AppCheck.setAppCheckProviderFactory(providerFactory)
+        AppCheckSetup.install()
 
         FirebaseApp.configure()
         _auth = State(initialValue: AuthService())

@@ -40,7 +40,7 @@ final class NaturalSpeechIO: SpeechIO {
     var level: Double { system.level }
     var isListening: Bool { system.isListening }
 
-    @ObservationIgnored private let model = FirebaseAI.firebaseAI(backend: .googleAI()).generativeModel(
+    @ObservationIgnored private let model = AIClient.shared.generativeModel(
         modelName: NaturalSpeechIO.modelName,
         generationConfig: GenerationConfig(
             responseModalities: [.audio],
@@ -345,7 +345,7 @@ extension NaturalSpeechIO {
     /// that audio back. Also reports how fast audio starts and how loud the last
     /// moments of the clip are, to track down noise at the end of lines.
     static func roundTrip(_ text: String) async -> String {
-        let ai = FirebaseAI.firebaseAI(backend: .googleAI())
+        let ai = AIClient.shared
         let voice = ai.generativeModel(
             modelName: modelName,
             generationConfig: GenerationConfig(responseModalities: [.audio], speechConfig: SpeechConfig(voiceName: voiceName)),
@@ -425,7 +425,7 @@ extension NaturalSpeechIO {
             "What does WACC stand for, and what does it represent?",
             "How would you define customer acquisition cost?",
         ]
-        let voice = FirebaseAI.firebaseAI(backend: .googleAI()).generativeModel(
+        let voice = AIClient.shared.generativeModel(
             modelName: modelName,
             generationConfig: GenerationConfig(responseModalities: [.audio], speechConfig: SpeechConfig(voiceName: voiceName)),
             requestOptions: RequestOptions(timeout: 20))

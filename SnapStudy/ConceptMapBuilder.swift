@@ -51,6 +51,9 @@ enum ConceptMapBuilder {
             throw ConceptMapError.notEnoughMaterial
         }
 
+        // One build counts once, even though it makes several requests.
+        try await UsageLimiter.consume(.conceptMapBuild)
+
         // Pass 1: one request per deck, at most a few at a time.
         progress(.readingDecks(usableDecks.count))
         let inputs: [DeckInput] = usableDecks.compactMap { deck in
@@ -239,7 +242,7 @@ enum ConceptMapBuilder {
     ) async throws -> Answer {
         for modelName in [CardGenerator.modelName, CardGenerator.backupModelName] {
             do {
-                let model = FirebaseAI.firebaseAI(backend: .googleAI()).generativeModel(
+                let model = AIClient.shared.generativeModel(
                     modelName: modelName,
                     generationConfig: GenerationConfig(responseMIMEType: "application/json", responseSchema: schema),
                     requestOptions: RequestOptions(timeout: CardGenerator.requestTimeout)
