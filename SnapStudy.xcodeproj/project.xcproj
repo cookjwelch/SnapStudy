@@ -37,6 +37,7 @@
           "target": "SnapStudyWidgetExtension",
           "inclusions": [
             "StudySnapshot.swift",
+            "WidgetIntents.swift",
           ],
         },
       ],

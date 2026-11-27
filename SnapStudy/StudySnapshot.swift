@@ -5,6 +5,13 @@ import Foundation
 /// The App Group that the app, its widget and its App Intents share.
 nonisolated enum AppGroup {
     static let identifier = "group.com.cook.SnapStudy"
+    /// The Labs flag for Siri and the interactive widget. The app copies it here.
+    static let siriAndWidgetsFlag = "labs.siriAndWidgets"
+
+    /// True when the interactive widget and Siri features are turned on in Labs.
+    static var siriAndWidgetsEnabled: Bool {
+        defaults?.bool(forKey: siriAndWidgetsFlag) ?? false
+    }
 
     /// The shared storage, or nil if the App Group isn't set up for this target.
     static var defaults: UserDefaults? {
@@ -67,6 +74,27 @@ nonisolated struct StudySnapshot: Codable {
 
     static func clear(from defaults: UserDefaults?) {
         defaults?.removeObject(forKey: storageKey)
+    }
+
+    /// The widget flipped this card to show its answer. Only the card on top can flip.
+    func revealing(_ cardId: String) -> StudySnapshot {
+        var copy = self
+        if nextDue.first?.id == cardId { copy.revealedCardId = cardId }
+        return copy
+    }
+
+    /// The card was rated on the widget: it leaves the list, the counts drop by one,
+    /// and the next card shows its question.
+    func removing(_ cardId: String) -> StudySnapshot {
+        guard let card = nextDue.first(where: { $0.id == cardId }) else { return self }
+        var copy = self
+        copy.nextDue.removeAll { $0.id == cardId }
+        copy.dueCount = max(dueCount - 1, 0)
+        if let index = copy.decks.firstIndex(where: { $0.id == card.deckId }) {
+            copy.decks[index].dueCount = max(copy.decks[index].dueCount - 1, 0)
+        }
+        copy.revealedCardId = nil
+        return copy
     }
 
     /// Shortens card text so it fits a widget.

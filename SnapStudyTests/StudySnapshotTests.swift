@@ -68,6 +68,54 @@ struct StudySnapshotTests {
     }
 }
 
+struct WidgetSnapshotChangeTests {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    func snapshot() -> StudySnapshot {
+        StudySnapshot(
+            updatedAt: now, dueCount: 3,
+            nextDue: [
+                WidgetCard(id: "a", deckId: "fi", deckTitle: "Fixed Income", front: "Q1", back: "A1"),
+                WidgetCard(id: "b", deckId: "mk", deckTitle: "Marketing", front: "Q2", back: "A2"),
+            ],
+            decks: [DeckSummary(id: "fi", title: "Fixed Income", dueCount: 2),
+                    DeckSummary(id: "mk", title: "Marketing", dueCount: 1)],
+            revealedCardId: nil)
+    }
+
+    @Test func onlyTheTopCardCanBeRevealed() {
+        #expect(snapshot().revealing("a").revealedCardId == "a")
+        #expect(snapshot().revealing("b").revealedCardId == nil)
+    }
+
+    @Test func ratingACardRemovesItAndLowersTheCounts() {
+        let after = snapshot().revealing("a").removing("a")
+        #expect(after.nextDue.map(\.id) == ["b"])
+        #expect(after.dueCount == 2)
+        #expect(after.decks.first { $0.id == "fi" }?.dueCount == 1)
+        #expect(after.decks.first { $0.id == "mk" }?.dueCount == 1)
+        #expect(after.revealedCardId == nil)
+    }
+
+    @Test func ratingAnUnknownCardChangesNothing() {
+        let after = snapshot().removing("gone")
+        #expect(after.dueCount == 3)
+        #expect(after.nextDue.count == 2)
+    }
+
+    @Test func cardsWaitingInTheQueueStayOffTheWidget() {
+        var deck = Deck(title: "Fixed Income", sourcePageCount: 1)
+        deck.id = "fi"
+        var rated = Card(id: "rated", deckId: "fi", front: "Q", back: "A")
+        rated.dueDate = now.addingTimeInterval(-60)
+        var other = Card(id: "other", deckId: "fi", front: "Q", back: "A")
+        other.dueDate = now.addingTimeInterval(-30)
+        let made = StudySnapshot.make(decks: [deck], cards: [rated, other], pendingCardIds: ["rated"], now: now)
+        #expect(made.nextDue.map(\.id) == ["other"])
+        #expect(made.dueCount == 1)
+    }
+}
+
 struct PendingRatingQueueTests {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
 

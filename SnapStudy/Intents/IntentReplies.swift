@@ -8,7 +8,7 @@ nonisolated enum IntentReplies {
 
     /// True when the Siri and Widgets Labs flag is on (read from the shared App Group).
     static var isEnabled: Bool {
-        AppGroup.defaults?.bool(forKey: LabsKey.siriAndWidgets) ?? false
+        AppGroup.siriAndWidgetsEnabled
     }
 
     /// Decks whose title contains the text, ignoring case, so "fixed income"

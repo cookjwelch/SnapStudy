@@ -71,6 +71,7 @@ SnapStudy/
   Intents/StudyIntents.swift      StartReviewIntent, DueCountIntent and the Siri phrases (SnapStudyShortcuts)
   Intents/IntentReplies.swift     Deck name matching and what Siri says (pure, tested)
   Intents/AppRouter.swift         Hands a route from an intent to RootView
+  Intents/WidgetIntents.swift     Widget buttons: Show answer and rating (shared with the widget, App Group only)
   Services/WidgetSync.swift       Builds the snapshot from decks and cards, writes it, reloads widgets
   Services/ColdCallSession.swift  Cold Call state machine: queue, questions, follow-ups, ratings
   Views/ColdCallView.swift        Cold Call setup, live session screen, verdict chip and summary
@@ -80,7 +81,7 @@ Demo/live-scan-slide.pdf          Printable slide to scan live in the demo (made
   Views/ReviewView.swift          Flip-card review with Again/Hard/Good/Easy and FlashcardView
   Views/DocumentScannerView.swift VisionKit wrapper
 SnapStudyWidget/                  Widget extension (never imports Firebase; reads StudySnapshot from the App Group)
-  SnapStudyWidget.swift           Small "Cards Due" widget: due count, busiest deck, caught up and refresh states
+  SnapStudyWidget.swift           Cards Due widget: small count, interactive medium and large card, lock screen
   SnapStudyWidgetBundle.swift     Widget entry point
 SnapStudyTests/
   SchedulerTests.swift

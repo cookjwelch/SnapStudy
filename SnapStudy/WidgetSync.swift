@@ -5,7 +5,11 @@ import WidgetKit
 extension StudySnapshot {
     /// Builds the snapshot from the app's decks and cards. Pure, so it is unit tested.
     /// `revealedCardId` is kept only if that card is still the one on the widget.
-    static func make(decks: [Deck], cards: [Card], revealedCardId: String? = nil, now: Date = .now) -> StudySnapshot {
+    /// `pendingCardIds` are cards already rated on the widget that the app hasn't
+    /// applied yet. They are left out, so they don't pop back onto the widget.
+    static func make(decks: [Deck], cards: [Card], revealedCardId: String? = nil,
+                     pendingCardIds: Set<String> = [], now: Date = .now) -> StudySnapshot {
+        let cards = cards.filter { !pendingCardIds.contains($0.id ?? "") }
         let titles = Dictionary(decks.compactMap { deck in deck.id.map { ($0, deck.title) } },
                                 uniquingKeysWith: { first, _ in first })
         let due = cards.filter { $0.dueDate <= now }.sorted { $0.dueDate < $1.dueDate }
@@ -35,7 +39,9 @@ enum WidgetSync {
     static func write(decks: [Deck], cards: [Card]) {
         let shared = SharedDefaults.shared
         let previous = StudySnapshot.load(from: shared)
-        StudySnapshot.make(decks: decks, cards: cards, revealedCardId: previous?.revealedCardId).save(to: shared)
+        let pending = Set(PendingRatingQueue(defaults: shared).all().map(\.cardId))
+        StudySnapshot.make(decks: decks, cards: cards, revealedCardId: previous?.revealedCardId,
+                           pendingCardIds: pending).save(to: shared)
         WidgetCenter.shared.reloadAllTimelines()
 
         // When decks are added, renamed or deleted, teach Siri the new names.

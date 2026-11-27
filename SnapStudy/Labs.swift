@@ -10,7 +10,7 @@ nonisolated enum LabsKey {
     static let coldCallHoldToTalk = "labs.coldCall.holdToTalk"
     static let coldCallTone = "labs.coldCall.tone"
     static let coldCallLength = "labs.coldCall.length"
-    static let siriAndWidgets = "labs.siriAndWidgets"
+    static let siriAndWidgets = AppGroup.siriAndWidgetsFlag
 }
 
 /// The App Group storage shared by the app, its widget and its App Intents.
