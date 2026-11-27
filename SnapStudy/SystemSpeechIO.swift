@@ -33,6 +33,12 @@ protocol SpeechIO: AnyObject {
     /// endsOnSilence is true), or the time cap. Returns what was heard.
     func listen(hints: [String], endsOnSilence: Bool) async throws -> String
     func finishListening()
+    /// Gets upcoming lines ready ahead of time, like the next question. Optional.
+    func prepare(_ lines: [String])
+}
+
+extension SpeechIO {
+    func prepare(_ lines: [String]) {}
 }
 
 /// Turn-based speech with Apple's built-in frameworks: AVSpeechSynthesizer

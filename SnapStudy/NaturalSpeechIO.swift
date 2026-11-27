@@ -5,10 +5,14 @@ import Observation
 /// Labs (experimental): the professor speaks with a natural Gemini voice.
 ///
 /// Each line is sent to a Gemini text-to-speech model, which reads it word for
-/// word and returns the audio. (A Live conversation model was tried first, but
-/// when handed a question it answered it instead of reading it.) Listening stays
-/// with Apple's on-device recognizer, so the transcript, silence detection and
-/// Hold to talk work the same as with the iPhone voice.
+/// word. (A Live conversation model was tried first, but when handed a question
+/// it answered it instead of reading it.) Listening stays with Apple's on-device
+/// recognizer, so the transcript, silence detection and Hold to talk work the
+/// same as with the iPhone voice.
+///
+/// To keep the wait short:
+/// - each line is streamed, so it starts playing as soon as the first audio arrives;
+/// - the next question is fetched ahead of time while the student is answering.
 ///
 /// Any problem (no network, a slow reply, bad audio) means the iPhone voice reads
 /// that line instead, so a cold call never stalls.
@@ -41,14 +45,22 @@ final class NaturalSpeechIO: SpeechIO {
     @ObservationIgnored private let engine = AVAudioEngine()
     @ObservationIgnored private let player = AVAudioPlayerNode()
     @ObservationIgnored private var playerReady = false
-    @ObservationIgnored private var failures = 0
-    @ObservationIgnored private var requestTask: Task<SpokenAudio?, Never>?
-    @ObservationIgnored private var playContinuation: CheckedContinuation<Void, Never>?
-
     /// The sample rate the player is wired for. It is rewired if a reply uses another one.
     @ObservationIgnored private var playerSampleRate = NaturalSpeechIO.defaultSampleRate
+    @ObservationIgnored private var failures = 0
+    /// Set by stopSpeaking, so a stopped line isn't read again by the iPhone voice.
+    @ObservationIgnored private var stopRequested = false
 
-    /// One line of speech from the model.
+    /// Lines fetched ahead of time, by their text.
+    @ObservationIgnored private var prefetched: [String: Task<SpokenAudio?, Never>] = [:]
+    /// The line being streamed, so it can be cancelled.
+    @ObservationIgnored private var streamTask: Task<Bool, Never>?
+    // Playback of the current line.
+    @ObservationIgnored private var buffersPlaying = 0
+    @ObservationIgnored private var allScheduled = false
+    @ObservationIgnored private var playContinuation: CheckedContinuation<Void, Never>?
+
+    /// One whole line of speech from the model.
     private struct SpokenAudio: Sendable {
         let data: Data
         let sampleRate: Double
@@ -71,20 +83,31 @@ final class NaturalSpeechIO: SpeechIO {
             // The mixer converts the model's sample rate to the speaker's.
             let format = AVAudioFormat(standardFormatWithSampleRate: Self.defaultSampleRate, channels: 1)
             try engine.connectNode(player, to: engine.mainMixerNode, format: format)
-            try engine.start()
-            try player.playAudio()
+            engine.prepare()
             playerReady = true
         } catch {
-            print("😡 ERROR: \(error.localizedDescription) starting the natural voice player")
+            print("😡 ERROR: \(error.localizedDescription) setting up the natural voice player")
         }
     }
 
     func end() {
         stopSpeaking()
+        prefetched.values.forEach { $0.cancel() }
+        prefetched = [:]
         player.stop()
         if engine.isRunning { engine.stop() }
         playerReady = false
         system.end()
+    }
+
+    /// Fetches upcoming lines (like the next question) in the background.
+    func prepare(_ lines: [String]) {
+        guard !useSystemVoice else { return }
+        for line in lines.map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) })
+        where !line.isEmpty && prefetched[line] == nil {
+            let model = model
+            prefetched[line] = Task { await Self.fetchWhole(line, with: model) }
+        }
     }
 
     // MARK: Speaking
@@ -93,51 +116,105 @@ final class NaturalSpeechIO: SpeechIO {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         if isListening { finishListening() }
+        stopRequested = false
 
         if !useSystemVoice {
             isSpeaking = true
             defer { isSpeaking = false }
-            if let audio = await fetchAudio(for: text),
-               let buffer = Self.pcmBuffer(from: audio.data, sampleRate: audio.sampleRate),
-               prepare(for: buffer.format) {
+            if await speakNaturally(text) {
                 failures = 0
-                await play(buffer)
                 return
             }
+            if stopRequested { return }
             failures += 1
         }
         // The natural voice didn't work for this line, so the iPhone voice reads it.
         await system.speak(text)
     }
 
-    /// Asks the text-to-speech model to read the line. Returns nil on any failure.
-    private func fetchAudio(for text: String) async -> SpokenAudio? {
-        let model = model
-        let task = Task { () -> SpokenAudio? in
-            do {
-                let response = try await model.generateContent(text)
-                let parts = response.candidates.first?.content.parts ?? []
-                guard let audio = parts.compactMap({ $0 as? InlineDataPart })
-                    .first(where: { $0.mimeType.hasPrefix("audio/") }) else { return nil }
-                return SpokenAudio(data: audio.data, sampleRate: Self.sampleRate(from: audio.mimeType))
-            } catch {
-                print("😡 ERROR: \(error) getting natural voice audio")
-                return nil
-            }
+    /// Plays a prefetched line if there is one, otherwise streams it. False on failure.
+    private func speakNaturally(_ text: String) async -> Bool {
+        guard startPlayer() else { return false }
+        defer { engine.pause() }   // A paused player can't crackle between lines.
+
+        if let pending = prefetched.removeValue(forKey: text), let audio = await pending.value {
+            return stopRequested ? true : await playWhole(audio)
         }
-        requestTask = task
-        defer { requestTask = nil }
-        let audio = await task.value
-        return Task.isCancelled ? nil : audio
+        if await stream(text) { return true }
+        // Streaming didn't work (or isn't supported), so try one whole-line request.
+        guard !stopRequested, let audio = await Self.fetchWhole(text, with: model), !stopRequested else {
+            return stopRequested
+        }
+        return await playWhole(audio)
     }
 
-    /// Rewires the player if this line uses a different sample rate. False if that fails.
-    private func prepare(for format: AVAudioFormat) -> Bool {
-        guard format.sampleRate != playerSampleRate else { return true }
+    private func playWhole(_ audio: SpokenAudio) async -> Bool {
+        guard rewire(for: audio.sampleRate) else { return false }
+        let samples = SpeechAudio.cleaned(SpeechAudio.samples(fromPCM16: audio.data), sampleRate: audio.sampleRate,
+                                          isStart: true, isEnd: true)
+        await playAll { schedule(samples, sampleRate: audio.sampleRate) }
+        return true
+    }
+
+    /// Streams one line. Each piece plays as soon as the next one arrives, so the
+    /// last piece can still be trimmed and faded when the stream ends.
+    private func stream(_ text: String) async -> Bool {
+        buffersPlaying = 0
+        allScheduled = false
+        let task = Task { () -> Bool in
+            var held: (samples: [Float], rate: Double)?
+            var isFirst = true
+            do {
+                for try await response in try model.generateContentStream(text) {
+                    for part in response.candidates.first?.content.parts ?? [] {
+                        guard let audio = part as? InlineDataPart, audio.mimeType.hasPrefix("audio/") else { continue }
+                        let rate = Self.sampleRate(from: audio.mimeType)
+                        if held == nil && isFirst && !rewire(for: rate) { return false }
+                        if let piece = held {
+                            schedule(SpeechAudio.cleaned(piece.samples, sampleRate: piece.rate, isStart: isFirst, isEnd: false),
+                                     sampleRate: piece.rate)
+                            isFirst = false
+                        }
+                        held = (SpeechAudio.samples(fromPCM16: audio.data), rate)
+                    }
+                }
+            } catch {
+                print("😡 ERROR: \(error) streaming natural voice audio")
+                // Keep whatever already played. With no audio at all, the iPhone voice takes over.
+                if held == nil && isFirst { return false }
+            }
+            guard let piece = held else { return !isFirst }
+            schedule(SpeechAudio.cleaned(piece.samples, sampleRate: piece.rate, isStart: isFirst, isEnd: true),
+                     sampleRate: piece.rate)
+            return true
+        }
+        streamTask = task
+        defer { streamTask = nil }
+        let spoke = await task.value
+        guard spoke, !Task.isCancelled else { return spoke }
+        await waitForPlayback()
+        return true
+    }
+
+    private func startPlayer() -> Bool {
         do {
+            if !engine.isRunning { try engine.start() }
+            if !player.isPlaying { try player.playAudio() }
+            return true
+        } catch {
+            print("😡 ERROR: \(error.localizedDescription) starting the natural voice player")
+            return false
+        }
+    }
+
+    /// Rewires the player if a line uses a different sample rate. False if that fails.
+    private func rewire(for sampleRate: Double) -> Bool {
+        guard sampleRate != playerSampleRate else { return true }
+        do {
+            let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)
             try engine.connectNode(player, to: engine.mainMixerNode, format: format)
             try player.playAudio()
-            playerSampleRate = format.sampleRate
+            playerSampleRate = sampleRate
             return true
         } catch {
             print("😡 ERROR: \(error.localizedDescription) rewiring the natural voice player")
@@ -145,23 +222,44 @@ final class NaturalSpeechIO: SpeechIO {
         }
     }
 
-    private func play(_ buffer: AVAudioPCMBuffer) async {
-        await withCheckedContinuation { continuation in
-            playContinuation = continuation
-            Self.schedule(buffer, on: player, io: self)
-        }
+    // MARK: Playback bookkeeping
+
+    private func schedule(_ samples: [Float], sampleRate: Double) {
+        guard let buffer = Self.pcmBuffer(from: samples, sampleRate: sampleRate) else { return }
+        buffersPlaying += 1
+        Self.schedule(buffer, on: player, io: self)
     }
 
-    private func finishedPlaying() {
+    /// Schedules everything, then waits until it has all played.
+    private func playAll(_ scheduleBuffers: () -> Void) async {
+        buffersPlaying = 0
+        allScheduled = false
+        scheduleBuffers()
+        await waitForPlayback()
+    }
+
+    private func waitForPlayback() async {
+        allScheduled = true
+        guard buffersPlaying > 0 else { return }
+        await withCheckedContinuation { playContinuation = $0 }
+    }
+
+    private func bufferFinished() {
+        buffersPlaying = max(buffersPlaying - 1, 0)
+        if allScheduled && buffersPlaying == 0 { resumePlayback() }
+    }
+
+    private func resumePlayback() {
         playContinuation?.resume()
         playContinuation = nil
     }
 
     func stopSpeaking() {
-        requestTask?.cancel()
+        stopRequested = true
+        streamTask?.cancel()
         player.stop()
-        try? player.playAudio()
-        finishedPlaying()
+        buffersPlaying = 0
+        resumePlayback()
         system.stopSpeaking()
     }
 
@@ -178,6 +276,20 @@ final class NaturalSpeechIO: SpeechIO {
 
     // MARK: Audio helpers (these run off the main actor)
 
+    /// Fetches a whole line in one request, for prefetching.
+    nonisolated private static func fetchWhole(_ text: String, with model: GenerativeModel) async -> SpokenAudio? {
+        do {
+            let response = try await model.generateContent(text)
+            let parts = response.candidates.first?.content.parts ?? []
+            guard let audio = parts.compactMap({ $0 as? InlineDataPart })
+                .first(where: { $0.mimeType.hasPrefix("audio/") }) else { return nil }
+            return SpokenAudio(data: audio.data, sampleRate: sampleRate(from: audio.mimeType))
+        } catch {
+            print("😡 ERROR: \(error) prefetching natural voice audio")
+            return nil
+        }
+    }
+
     /// Reads the rate from a mime type like "audio/L16;codec=pcm;rate=24000".
     nonisolated private static func sampleRate(from mimeType: String) -> Double {
         mimeType.components(separatedBy: ";")
@@ -186,34 +298,30 @@ final class NaturalSpeechIO: SpeechIO {
             .flatMap { Double($0.dropFirst(5)) } ?? defaultSampleRate
     }
 
-    /// Turns 16-bit PCM into the 32-bit float buffer the player wants.
-    nonisolated private static func pcmBuffer(from data: Data, sampleRate: Double) -> AVAudioPCMBuffer? {
-        let frames = data.count / MemoryLayout<Int16>.size
-        guard frames > 0,
+    nonisolated private static func pcmBuffer(from samples: [Float], sampleRate: Double) -> AVAudioPCMBuffer? {
+        guard !samples.isEmpty,
               let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1),
-              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)),
               let channel = buffer.floatChannelData?[0] else { return nil }
-        data.withUnsafeBytes { raw in
-            for index in 0..<frames {
-                let sample = raw.loadUnaligned(fromByteOffset: index * 2, as: Int16.self)
-                channel[index] = Float(Int16(littleEndian: sample)) / 32_768
-            }
+        samples.withUnsafeBufferPointer { source in
+            channel.update(from: source.baseAddress!, count: samples.count)
         }
-        buffer.frameLength = AVAudioFrameCount(frames)
+        buffer.frameLength = AVAudioFrameCount(samples.count)
         return buffer
     }
 
     nonisolated private static func schedule(_ buffer: AVAudioPCMBuffer, on player: AVAudioPlayerNode, io: NaturalSpeechIO) {
         player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { _ in
-            Task { @MainActor in io.finishedPlaying() }
+            Task { @MainActor in io.bufferFinished() }
         }
     }
 }
 
 #if DEBUG
 extension NaturalSpeechIO {
-    /// Debug check: has the voice read `text`, then has Gemini transcribe that audio
-    /// back. If the two match, the voice read the line instead of answering it.
+    /// Debug check: has the voice read `text` (streamed), then has Gemini transcribe
+    /// that audio back. Also reports how fast audio starts and how loud the last
+    /// moments of the clip are, to track down noise at the end of lines.
     static func roundTrip(_ text: String) async -> String {
         let ai = FirebaseAI.firebaseAI(backend: .googleAI())
         let voice = ai.generativeModel(
@@ -222,24 +330,60 @@ extension NaturalSpeechIO {
             requestOptions: RequestOptions(timeout: 20))
         do {
             let start = Date.now
-            let response = try await voice.generateContent(text)
-            let seconds = Date.now.timeIntervalSince(start)
-            guard let audio = (response.candidates.first?.content.parts ?? [])
-                .compactMap({ $0 as? InlineDataPart }).first else { return "No audio came back." }
-            let rate = sampleRate(from: audio.mimeType)
+            var firstAudio: TimeInterval?
+            var chunks = 0
+            var pcm = Data()
+            var mimeType = ""
+            for try await response in try voice.generateContentStream(text) {
+                for part in response.candidates.first?.content.parts ?? [] {
+                    guard let audio = part as? InlineDataPart, audio.mimeType.hasPrefix("audio/") else { continue }
+                    if firstAudio == nil { firstAudio = Date.now.timeIntervalSince(start) }
+                    chunks += 1
+                    mimeType = audio.mimeType
+                    pcm.append(audio.data)
+                }
+            }
+            let total = Date.now.timeIntervalSince(start)
+            guard !pcm.isEmpty else { return "No audio came back." }
+            let rate = sampleRate(from: mimeType)
             let heard = try await ai.generativeModel(modelName: CardGenerator.modelName).generateContent(
-                InlineDataPart(data: wavFile(pcm: audio.data, sampleRate: rate), mimeType: "audio/wav"),
+                InlineDataPart(data: wavFile(pcm: pcm, sampleRate: rate), mimeType: "audio/wav"),
                 "Transcribe this audio exactly. Output only the words spoken.")
-            let speech = Double(audio.data.count / 2) / rate
+            let speech = Double(pcm.count / 2) / rate
+            let one = { (value: Double) in value.formatted(.number.precision(.fractionLength(1))) }
             return """
-            Voice replied in \(seconds.formatted(.number.precision(.fractionLength(1)))) s \
-            with \(speech.formatted(.number.precision(.fractionLength(1)))) s of speech.
+            First audio after \(one(firstAudio ?? total)) s, all \(chunks) chunks after \(one(total)) s, \(one(speech)) s of speech.
+            Format: \(mimeType), \(pcm.count) bytes.
+            Loudness of the last 0.5 s (dB, 50 ms steps): \(tailProfile(pcm, sampleRate: rate))
             Sent: \(text)
             Heard: \(heard.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "(nothing)")
             """
         } catch {
             return "Error: \(error.localizedDescription)"
         }
+    }
+
+    /// Loudness of each 50 ms window in the last half second, plus the first bytes.
+    private static func tailProfile(_ pcm: Data, sampleRate: Double) -> String {
+        let samples = pcm.count / 2
+        let window = Int(sampleRate * 0.05)
+        var levels: [String] = []
+        for step in stride(from: 10, through: 1, by: -1) {
+            let end = samples - (step - 1) * window
+            let begin = max(end - window, 0)
+            guard begin < end else { continue }
+            var sum = 0.0
+            pcm.withUnsafeBytes { raw in
+                for index in begin..<end {
+                    let value = Double(Int16(littleEndian: raw.loadUnaligned(fromByteOffset: index * 2, as: Int16.self))) / 32_768
+                    sum += value * value
+                }
+            }
+            let rms = (sum / Double(end - begin)).squareRoot()
+            levels.append(String(Int((20 * log10(max(rms, 0.000_01))).rounded())))
+        }
+        let head = pcm.prefix(8).map { String(format: "%02x", $0) }.joined(separator: " ")
+        return levels.joined(separator: ", ") + ". First bytes: " + head
     }
 
     /// Wraps raw 16-bit mono PCM in a WAV header so another model can listen to it.

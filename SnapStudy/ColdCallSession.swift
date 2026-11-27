@@ -107,10 +107,13 @@ final class ColdCallSession: Identifiable {
             notice = "Microphone or speech recognition is off, so you'll type your answers."
         }
         let spoken = await ColdCallGrader.spokenQuestions(for: queue, tone: tone)
+        let questions = queue.map { card in card.id.flatMap { spoken[$0] } ?? card.front }
         for (index, card) in queue.enumerated() {
             guard !ended else { break }
             currentIndex = index
-            await runTurn(card, question: card.id.flatMap { spoken[$0] } ?? card.front)
+            // The next question gets ready while this one is being answered.
+            if index + 1 < questions.count { speech.prepare([questions[index + 1]]) }
+            await runTurn(card, question: questions[index])
         }
         ended = true
         if voiceAvailable { speech.end() }

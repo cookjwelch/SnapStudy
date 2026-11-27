@@ -64,7 +64,8 @@ SnapStudy/
   Services/ColdCallGrader.swift   Gemini call that grades a spoken answer, with professor tones
   Services/SystemSpeechIO.swift   SpeechIO protocol plus Apple speech: speak, listen, live transcript, level
   Views/ColdCallMicControls.swift Level meter and the answer button (tap or Hold to talk)
-  Services/NaturalSpeechIO.swift  Labs: Gemini text-to-speech voice for speaking, Apple recognizer for listening
+  Services/NaturalSpeechIO.swift  Labs: Gemini text-to-speech voice (streamed, next question prefetched)
+  Services/SpeechAudio.swift      Trims noise after the last word and fades clip edges (pure, tested)
   Services/ColdCallSession.swift  Cold Call state machine: queue, questions, follow-ups, ratings
   Views/ColdCallView.swift        Cold Call setup, live session screen, verdict chip and summary
 Demo/live-scan-slide.pdf          Printable slide to scan live in the demo (made by Demo/make_slide_pdf.swift)
@@ -83,6 +84,7 @@ SnapStudyTests/
   DemoDataTests.swift
   ConceptMapQueriesTests.swift
   ColdCallPolicyTests.swift
+  SpeechAudioTests.swift
 ```
 
 ## Data model
