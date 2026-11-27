@@ -86,8 +86,15 @@ final class SystemSpeechIO: NSObject, SpeechIO {
     // MARK: Permissions and audio session
 
     func requestPermissions() async -> Bool {
+        #if targetEnvironment(simulator)
+        // Starting the microphone deadlocks the Simulator's audio system and crashes
+        // the app, so in the Simulator answers are typed. Speaking still works.
+        print("😡 ERROR: The microphone is turned off in the Simulator, so Cold Call answers are typed")
+        return false
+        #else
         guard await Self.requestSpeechAuthorization() == .authorized else { return false }
         return await AVAudioApplication.requestRecordPermission()
+        #endif
     }
 
     /// Switches to an audio session that can both play and record, remembering the old one.

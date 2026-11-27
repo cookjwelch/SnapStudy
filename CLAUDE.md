@@ -202,6 +202,7 @@ The starter code for week 1 and most of week 2 was written outside Xcode and has
 ## Known gotchas
 
 - The document scanner does not work in the Simulator. On iOS 27.2, VNDocumentCameraViewController.isSupported can still be true there, so DocumentScannerView.isSupported also checks targetEnvironment(simulator) to keep the Scan button disabled. Use photo import to test in the Simulator.
+- Starting the microphone in the Simulator deadlocks its audio system and crashes the app, so SystemSpeechIO turns listening off there and Cold Call answers are typed. Test spoken answers on a real iPhone.
 - FirebaseApp.configure() has to run before AuthService or DeckStore is created. That is why SnapStudyApp builds them in init().
 - Firestore snapshot listeners call back on the main thread, which is why DeckStore uses MainActor.assumeIsolated.
 - `@DocumentID` fields are ignored when writing, so saving a Card with setData(from:) does not write an id field.

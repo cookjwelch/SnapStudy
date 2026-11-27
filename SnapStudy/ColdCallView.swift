@@ -257,6 +257,7 @@ private struct ScheduleBadge: View {
         HStack(spacing: 12) {
             Image(systemName: note.isCorrect ? "checkmark.circle.fill" : "arrow.counterclockwise.circle.fill")
                 .font(.largeTitle)
+                .accessibilityHidden(true)
             Text(note.text)
                 .font(.title3.bold())
         }
@@ -265,6 +266,7 @@ private struct ScheduleBadge: View {
         .padding()
         .background(color.opacity(0.15), in: .rect(cornerRadius: 16))
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(note.isCorrect ? "Correct. \(note.text)" : "Try again soon. \(note.text)")
         .transition(.scale.combined(with: .opacity))
     }
 }
