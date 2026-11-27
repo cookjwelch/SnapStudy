@@ -39,7 +39,7 @@ struct SettingsView: View {
                         Toggle(isOn: $naturalVoiceEnabled) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Natural voice (experimental)")
-                                Text("The professor speaks with Gemini's live voice. Needs Wi-Fi, and falls back to the iPhone voice.")
+                                Text("The professor speaks with a natural Gemini voice. Needs Wi-Fi, and falls back to the iPhone voice.")
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
                             }

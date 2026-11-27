@@ -17,6 +17,8 @@ struct ColdCallDebugView: View {
     @State private var voiceAllowed = false
     @State private var holdToTalk = false
     @State private var voiceMessage: String?
+    @State private var voiceCheck: String?
+    @State private var isCheckingVoice = false
 
     private var card: Card? {
         store.cards.first { $0.id == cardID }
@@ -98,6 +100,21 @@ struct ColdCallDebugView: View {
             }
             if let voiceMessage {
                 Text(voiceMessage).foregroundStyle(.orange)
+            }
+            Button("Check natural voice") {
+                Task {
+                    isCheckingVoice = true
+                    voiceCheck = await NaturalSpeechIO.roundTrip(
+                        card?.front ?? "Walk me through it: what is net present value, and why do we discount future cash flows?")
+                    isCheckingVoice = false
+                }
+            }
+            .disabled(isCheckingVoice)
+            if isCheckingVoice { ProgressView() }
+            if let voiceCheck {
+                Text(voiceCheck)
+                    .font(.footnote)
+                    .textSelection(.enabled)
             }
         } header: {
             Text("Voice")

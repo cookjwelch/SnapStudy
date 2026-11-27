@@ -51,7 +51,7 @@ struct ColdCallSetupView: View {
                                               concept: concept, length: length, tone: tone,
                                               holdToTalk: holdToTalk, updatesSchedule: updatesSchedule,
                                               store: store,
-                                              speech: naturalVoice ? LiveSpeechIO() : SystemSpeechIO())
+                                              speech: naturalVoice ? NaturalSpeechIO() : SystemSpeechIO())
                 } label: {
                     Text("Start cold call").font(.headline).frame(maxWidth: .infinity)
                 }
