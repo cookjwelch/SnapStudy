@@ -72,6 +72,8 @@ final class ColdCallSession: Identifiable {
     @ObservationIgnored private var ended = false
     @ObservationIgnored private var hints: [String] = []
     @ObservationIgnored private var typingThisCard = false
+    /// Set by "Type instead", so the rest of the session is typed too.
+    @ObservationIgnored private var typingChosen = false
     @ObservationIgnored private var typingRequested = false
     @ObservationIgnored private var listenFailures = 0
     @ObservationIgnored private var holdActive = false
@@ -148,7 +150,7 @@ final class ColdCallSession: Identifiable {
         turns.append(Turn(id: card.id ?? UUID().uuidString, card: card, question: question))
         let slot = turns.count - 1
         hints = ColdCallPolicy.recognitionHints(answer: card.back, concept: concept)
-        typingThisCard = !voiceAvailable
+        typingThisCard = !voiceAvailable || typingChosen
         typingRequested = false
         listenFailures = 0
         feedback = ""
@@ -330,6 +332,7 @@ final class ColdCallSession: Identifiable {
     }
 
     func typeInstead() {
+        typingChosen = true
         typingThisCard = true
         if speech.isListening {
             typingRequested = true
