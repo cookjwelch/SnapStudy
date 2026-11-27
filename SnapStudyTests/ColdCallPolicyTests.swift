@@ -1,4 +1,5 @@
 import Testing
+import Foundation
 @testable import SnapStudy
 
 struct ColdCallPolicyTests {
@@ -75,5 +76,31 @@ struct ColdCallPolicyTests {
     @Test func recognitionHintsRespectTheLimit() {
         let answer = "alpha bravo charlie delta echoes foxtrot golfer hotel india juliet"
         #expect(ColdCallPolicy.recognitionHints(answer: answer, limit: 3).count == 3)
+    }
+
+    func card(_ id: String, dueInDays: Double, interval: Int = 1, reviewed: Bool = true) -> Card {
+        var card = Card(id: id, deckId: "deck", front: "Q \(id)", back: "A")
+        card.dueDate = Date(timeIntervalSince1970: 1_800_000_000 + dueInDays * 86_400)
+        card.interval = interval
+        card.lastReviewed = reviewed ? Date(timeIntervalSince1970: 1_799_000_000) : nil
+        return card
+    }
+
+    @Test func queueTakesDueCardsFirstThenWeakestWithoutDuplicates() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let cards = [
+            card("strong", dueInDays: 5, interval: 30),
+            card("dueLater", dueInDays: -1),
+            card("weak", dueInDays: 3, interval: 2),
+            card("dueFirst", dueInDays: -4),
+            card("dueFirst", dueInDays: -4),
+        ]
+        let queue = ColdCallPolicy.queue(from: cards, length: 3, now: now)
+        #expect(queue.map(\.id) == ["dueFirst", "dueLater", "weak"])
+    }
+
+    @Test func scheduleSentenceSaysTheNextInterval() {
+        #expect(ColdCallPolicy.scheduleSentence(for: "6 days") == "That one comes back in 6 days.")
+        #expect(ColdCallPolicy.scheduleSentence(for: "10 min") == "That one comes back in 10 minutes.")
     }
 }

@@ -64,6 +64,8 @@ SnapStudy/
   Services/ColdCallGrader.swift   Gemini call that grades a spoken answer, with professor tones
   Services/SystemSpeechIO.swift   SpeechIO protocol plus Apple speech: speak, listen, live transcript, level
   Views/ColdCallMicControls.swift Level meter and the answer button (tap or Hold to talk)
+  Services/ColdCallSession.swift  Cold Call state machine: queue, questions, follow-ups, ratings
+  Views/ColdCallView.swift        Cold Call setup, live session screen, verdict chip and summary
 Demo/live-scan-slide.pdf          Printable slide to scan live in the demo (made by Demo/make_slide_pdf.swift)
   Views/ConceptMapDebugView.swift DEBUG only: fake 30-node graph to check the layout engine
   Views/ColdCallDebugView.swift   DEBUG only: grade a typed answer to check the grader and follow-ups
@@ -89,7 +91,7 @@ Firestore layout:
 ```
 users/{uid}/decks/{deckId}   title, createdAt, sourcePageCount
 users/{uid}/cards/{cardId}   deckId, front, back, ease, interval, reps, lapses, dueDate, lastReviewed
-users/{uid}/reviews/{reviewId} cardId, deckId, rating, date (one per rating, for the Stats chart)
+users/{uid}/reviews/{reviewId} cardId, deckId, rating, date, source (one per rating, for the Stats chart; source is "coldCall" or missing)
 users/{uid}/conceptMaps/current  one ConceptMap document (Labs: Concept Map)
 ```
 

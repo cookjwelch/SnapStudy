@@ -39,6 +39,9 @@ struct SettingsView: View {
                         NavigationLink("Grading preview (debug)") {
                             ColdCallDebugView()
                         }
+                        NavigationLink("Session (debug)") {
+                            ColdCallDebugLauncher()
+                        }
                     }
                     #endif
                 } header: {

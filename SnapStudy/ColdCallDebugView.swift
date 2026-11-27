@@ -167,4 +167,20 @@ struct ColdCallDebugView: View {
         answer = ""
     }
 }
+
+/// Debug builds only: start a full cold call on any deck before the real entry points exist.
+struct ColdCallDebugLauncher: View {
+    @Environment(DeckStore.self) private var store
+    @State private var deck: Deck?
+
+    var body: some View {
+        List(store.decks) { deck in
+            Button(deck.title) { self.deck = deck }
+        }
+        .navigationTitle("Cold call a deck")
+        .sheet(item: $deck) { deck in
+            ColdCallSetupView(title: deck.title, cards: store.cards(in: deck))
+        }
+    }
+}
 #endif

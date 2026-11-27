@@ -96,6 +96,61 @@ enum ColdCallGrader {
         throw ColdCallGraderError.unavailable
     }
 
+    private static let questionsSchema = Schema.object(properties: [
+        "questions": .array(items: .object(properties: [
+            "id": .string(),
+            "spoken": .string(),
+        ])),
+    ])
+
+    private struct SpokenQuestions: Decodable {
+        struct Item: Decodable {
+            let id: String
+            let spoken: String
+        }
+        let questions: [Item]
+    }
+
+    /// One batched call that rewrites card fronts as questions a professor would
+    /// ask out loud, keyed by card id. Returns an empty dictionary on failure,
+    /// and the session falls back to the raw card fronts.
+    static func spokenQuestions(for cards: [Card], tone: ColdCallTone) async -> [String: String] {
+        let list = cards.compactMap { card in card.id.map { "id \($0): \(card.front)" } }
+        guard !list.isEmpty else { return [:] }
+
+        let prompt = """
+        Rewrite each flashcard prompt as a question a business school professor would ask out loud during a cold call. Tone: \(tone.promptText).
+        - Keep the meaning identical and do not reveal the answer.
+        - 25 words or fewer.
+        - Say symbols and formulas in words (for example "the change in price over the change in yield").
+        Return the same ids.
+
+        Flashcard prompts:
+        \(list.joined(separator: "\n"))
+        """
+
+        for modelName in [CardGenerator.modelName, CardGenerator.backupModelName] {
+            do {
+                let model = FirebaseAI.firebaseAI(backend: .googleAI()).generativeModel(
+                    modelName: modelName,
+                    generationConfig: GenerationConfig(responseMIMEType: "application/json", responseSchema: questionsSchema),
+                    requestOptions: RequestOptions(timeout: 15)
+                )
+                let response = try await model.generateContent(prompt)
+                guard let text = response.text else { continue }
+                let result = try JSONDecoder().decode(SpokenQuestions.self, from: Data(text.utf8))
+                var questions: [String: String] = [:]
+                for item in result.questions where !item.spoken.trimmingCharacters(in: .whitespaces).isEmpty {
+                    questions[item.id] = item.spoken
+                }
+                return questions
+            } catch {
+                print("😡 ERROR: \(error) rewriting cold call questions with \(modelName)")
+            }
+        }
+        return [:]
+    }
+
     private static func rating(from text: String) -> Rating {
         switch text {
         case "easy": .easy

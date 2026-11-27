@@ -7,4 +7,7 @@ enum LabsKey {
     static let coldCall = "labs.coldCall"
     static let coldCallNaturalVoice = "labs.coldCall.naturalVoice"
     static let coldCallUpdatesSchedule = "labs.coldCall.updatesSchedule"
+    static let coldCallHoldToTalk = "labs.coldCall.holdToTalk"
+    static let coldCallTone = "labs.coldCall.tone"
+    static let coldCallLength = "labs.coldCall.length"
 }

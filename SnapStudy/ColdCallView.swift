@@ -1,0 +1,320 @@
+import SwiftUI
+
+/// Session setup: length, tone, Hold to talk, and whether ratings count.
+struct ColdCallSetupView: View {
+    let title: String
+    let cards: [Card]
+
+    @Environment(DeckStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage(LabsKey.coldCallLength) private var length = 8
+    @AppStorage(LabsKey.coldCallTone) private var tone: ColdCallTone = .supportive
+    @AppStorage(LabsKey.coldCallHoldToTalk) private var holdToTalk = false
+    @AppStorage(LabsKey.coldCallUpdatesSchedule) private var updatesSchedule = true
+    @State private var session: ColdCallSession?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Questions", selection: $length) {
+                        ForEach([5, 8, 10], id: \.self) { Text("\($0)").tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    Picker("Professor", selection: $tone) {
+                        ForEach(ColdCallTone.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                } footer: {
+                    Text("Due cards come first, then the ones you know least.")
+                }
+                Section {
+                    Toggle("Hold to talk", isOn: $holdToTalk)
+                    Toggle("Update my study schedule", isOn: $updatesSchedule)
+                } footer: {
+                    Text("Hold to talk only listens while you hold the button, which works better in a noisy room. With the schedule off, the cold call is practice only and nothing is saved.")
+                }
+            }
+            .navigationTitle("Cold Call")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                Button {
+                    session = ColdCallSession(title: title, cards: cards, length: length, tone: tone,
+                                              holdToTalk: holdToTalk, updatesSchedule: updatesSchedule,
+                                              store: store, speech: SystemSpeechIO())
+                } label: {
+                    Text("Start cold call").font(.headline).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .disabled(cards.isEmpty)
+                .padding()
+            }
+            .fullScreenCover(item: $session, onDismiss: { dismiss() }) { session in
+                ColdCallView(session: session)
+            }
+        }
+    }
+}
+
+/// The live cold call: question, live transcript, then the verdict and feedback.
+struct ColdCallView: View {
+    let session: ColdCallSession
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if session.phase == .summary {
+                    ColdCallSummaryView(session: session)
+                } else {
+                    ColdCallTurnView(session: session)
+                }
+            }
+            .navigationTitle(session.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    if session.phase == .summary {
+                        Button("Done") { dismiss() }
+                    } else {
+                        Button("End", role: .destructive) { session.end() }
+                    }
+                }
+            }
+        }
+        .task { await session.run() }
+        // Turning the flag off mid-session ends it and keeps the ratings already given.
+        .onChange(of: coldCallEnabled) {
+            if !coldCallEnabled {
+                session.end()
+                dismiss()
+            }
+        }
+        .onDisappear { session.end() }
+    }
+}
+
+/// One card's exchange in progress.
+private struct ColdCallTurnView: View {
+    let session: ColdCallSession
+
+    var body: some View {
+        VStack(spacing: 20) {
+            ProgressDots(total: session.queue.count, current: session.currentIndex)
+
+            if session.phase == .preparing {
+                Spacer()
+                ProgressView("Getting your questions ready...")
+                Spacer()
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text(session.prompt)
+                            .font(.title2.weight(.semibold))
+                            .accessibilityAddTraits(.isHeader)
+                        ColdCallTurnStatus(session: session)
+                        if let notice = session.notice {
+                            Label(notice, systemImage: "info.circle")
+                                .font(.footnote)
+                                .foregroundStyle(.orange)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                ColdCallTurnControls(session: session)
+            }
+        }
+        .padding()
+    }
+}
+
+/// The middle of the screen: live transcript, thinking, or the verdict and feedback.
+private struct ColdCallTurnStatus: View {
+    let session: ColdCallSession
+
+    var body: some View {
+        switch session.phase {
+        case .listening:
+            LevelMeter(level: session.speech.level)
+            Text(session.speech.liveTranscript.isEmpty ? "Listening..." : session.speech.liveTranscript)
+                .font(.title3)
+                .foregroundStyle(session.speech.liveTranscript.isEmpty ? .secondary : .primary)
+        case .grading:
+            ProgressView("Thinking...")
+        case .feedback:
+            if let grade = session.turns.last?.grade {
+                VerdictChip(verdict: grade.verdict)
+            }
+            Text(session.feedback)
+                .font(.title3)
+        case .manualRating:
+            Text("Couldn't grade that one. How did you do?")
+                .font(.title3)
+            if let card = session.turns.last?.card {
+                Text("Answer: \(card.back)")
+                    .foregroundStyle(.secondary)
+            }
+        default:
+            EmptyView()
+        }
+    }
+}
+
+/// The bottom of the screen: whatever the student can do in this phase.
+private struct ColdCallTurnControls: View {
+    let session: ColdCallSession
+    @State private var typed = ""
+
+    var body: some View {
+        VStack(spacing: 12) {
+            switch session.phase {
+            case .listening, .waitingToTalk:
+                if session.holdToTalk {
+                    ListenButton(holdToTalk: true, isListening: session.phase == .listening,
+                                 start: { session.beginHold() }, finish: { session.endHold() })
+                } else {
+                    ListenButton(holdToTalk: false, isListening: true,
+                                 start: {}, finish: { session.finishAnswer() })
+                }
+                Button("Type instead") { session.typeInstead() }
+                    .font(.footnote)
+            case .typing:
+                TextField("Type your answer", text: $typed, axis: .vertical)
+                    .textFieldStyle(.roundedBorder)
+                    .lineLimit(2...5)
+                Button {
+                    session.submitTyped(typed)
+                    typed = ""
+                } label: {
+                    Text("Submit").font(.headline).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+            case .manualRating:
+                HStack {
+                    ForEach(Rating.allCases) { rating in
+                        Button(rating.label) { session.chooseRating(rating) }
+                            .buttonStyle(.bordered)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+            case .feedback:
+                Button {
+                    session.next()
+                } label: {
+                    Text("Next").font(.headline).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .opacity(session.isWaitingForNext ? 1 : 0)
+                .disabled(!session.isWaitingForNext)
+            default:
+                EmptyView()
+            }
+        }
+    }
+}
+
+/// One dot per question, filled up to the current one.
+private struct ProgressDots: View {
+    let total: Int
+    let current: Int
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(0..<total, id: \.self) { index in
+                Circle()
+                    .fill(index <= current ? Color.accentColor : Color.secondary.opacity(0.3))
+                    .frame(width: 8, height: 8)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Question \(current + 1) of \(total)")
+    }
+}
+
+/// Green, orange or red label for the verdict.
+struct VerdictChip: View {
+    let verdict: ColdCallVerdict
+
+    var body: some View {
+        Text(verdict.rawValue.capitalized)
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(color.opacity(0.2), in: .capsule)
+            .foregroundStyle(color)
+    }
+
+    private var color: Color {
+        switch verdict {
+        case .correct: .green
+        case .partial, .vague: .orange
+        case .incorrect: .red
+        }
+    }
+}
+
+/// After the session: each question, what was said, the verdict and the new schedule.
+struct ColdCallSummaryView: View {
+    let session: ColdCallSession
+
+    var body: some View {
+        List {
+            Section {
+                Text("\(session.correctCount) of \(session.finishedTurns.count) correct")
+                    .font(.title2.weight(.bold))
+                if !session.updatesSchedule {
+                    Text("Practice only. Your schedule didn't change.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            ForEach(session.finishedTurns) { turn in
+                Section {
+                    ColdCallSummaryRow(turn: turn, updatesSchedule: session.updatesSchedule)
+                }
+            }
+        }
+    }
+}
+
+private struct ColdCallSummaryRow: View {
+    let turn: ColdCallSession.Turn
+    let updatesSchedule: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(turn.question).font(.headline)
+            Text(turn.transcript.isEmpty ? "(no answer)" : "You said: \(turn.transcript)")
+                .foregroundStyle(.secondary)
+            if let followUp = turn.followUp {
+                Text("Follow-up: \(followUp)").italic()
+                if let second = turn.followUpTranscript {
+                    Text("You said: \(second.isEmpty ? "(no answer)" : second)")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            HStack {
+                if let verdict = turn.grade?.verdict {
+                    VerdictChip(verdict: verdict)
+                }
+                if let rating = turn.rating {
+                    Text(rating.label).font(.subheadline.weight(.semibold))
+                }
+                Spacer()
+                if updatesSchedule, let due = turn.nextDue {
+                    Text("Next: \(due, format: .dateTime.month().day())")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}

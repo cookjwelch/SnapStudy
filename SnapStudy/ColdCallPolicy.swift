@@ -70,6 +70,26 @@ enum ColdCallPolicy {
             && !grade.followUp.isEmpty
     }
 
+    /// The cards for one cold call: due cards first (oldest first), then the
+    /// cards with the lowest mastery, with no duplicates.
+    static func queue(from cards: [Card], length: Int, now: Date = .now) -> [Card] {
+        let due = cards.filter { $0.dueDate <= now }.sorted { $0.dueDate < $1.dueDate }
+        let rest = cards.filter { $0.dueDate > now }
+            .sorted { ConceptMastery.score(for: $0) < ConceptMastery.score(for: $1) }
+        var seen = Set<String>()
+        var queue: [Card] = []
+        for card in due + rest where queue.count < length {
+            if seen.insert(card.id ?? card.front).inserted { queue.append(card) }
+        }
+        return queue
+    }
+
+    /// The sentence that ends the feedback, using Scheduler.previewLabel ("6 days" or "10 min").
+    static func scheduleSentence(for label: String) -> String {
+        let spoken = label.replacingOccurrences(of: " min", with: " minutes")
+        return "That one comes back in \(spoken)."
+    }
+
     /// Key terms from the card's answer (and the concept name, first) that help
     /// speech recognition with jargon. Short and very common words are skipped.
     static func recognitionHints(answer: String, concept: String? = nil, limit: Int = 20) -> [String] {

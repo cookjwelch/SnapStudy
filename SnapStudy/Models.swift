@@ -50,6 +50,10 @@ struct ReviewLog: Identifiable, Codable, Hashable {
     var deckId: String
     var rating: Int               // Rating raw value (0, 3, 4 or 5)
     var date: Date
+    /// Where the rating came from. nil means a normal review; old entries have no source.
+    var source: String? = nil
+
+    static let coldCallSource = "coldCall"
 }
 
 /// A card the AI generated that the user hasn't saved yet.

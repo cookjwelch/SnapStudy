@@ -135,20 +135,20 @@ final class DeckStore {
     /// Applies a rating, updates the UI right away, saves to Firestore,
     /// and returns the updated card.
     @discardableResult
-    func record(_ rating: Rating, for card: Card) -> Card {
+    func record(_ rating: Rating, for card: Card, source: String? = nil) -> Card {
         let updated = Scheduler.review(card, rating: rating)
         if let index = cards.firstIndex(where: { $0.id == card.id }) {
             cards[index] = updated
         }
         save(updated)
-        logReview(rating, for: card)
+        logReview(rating, for: card, source: source)
         return updated
     }
 
     /// Saves one review log entry for the Stats chart.
-    private func logReview(_ rating: Rating, for card: Card) {
+    private func logReview(_ rating: Rating, for card: Card, source: String?) {
         guard let uid, let cardId = card.id else { return }
-        let log = ReviewLog(id: nil, cardId: cardId, deckId: card.deckId, rating: rating.rawValue, date: .now)
+        let log = ReviewLog(id: nil, cardId: cardId, deckId: card.deckId, rating: rating.rawValue, date: .now, source: source)
         do {
             try userRef(uid).collection("reviews").addDocument(from: log)
         } catch {
