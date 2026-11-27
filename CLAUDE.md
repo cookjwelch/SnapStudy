@@ -47,6 +47,8 @@ SnapStudy/
   Views/DeckDetailView.swift      Stage stats, study button, card list, delete deck
   Views/StatsView.swift           Swift Charts: cards by stage and reviews per day
   Views/ReminderSettingsView.swift Reminder on/off toggle and time picker (@AppStorage)
+  Views/SettingsView.swift        Settings sheet with the Labs toggles (experimental features)
+  App/Labs.swift                  LabsKey: @AppStorage keys for the Labs flags (default off)
   Views/ReviewView.swift          Flip-card review with Again/Hard/Good/Easy and FlashcardView
   Views/DocumentScannerView.swift VisionKit wrapper
 SnapStudyTests/

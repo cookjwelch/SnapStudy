@@ -16,6 +16,7 @@ struct DeckListView: View {
     @State private var showNewDeck = false
     @State private var showStats = false
     @State private var showReminders = false
+    @State private var showSettings = false
     @State private var session: ReviewSession?
 
     var body: some View {
@@ -68,6 +69,7 @@ struct DeckListView: View {
                 }
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
+                        Button("Settings…", systemImage: "gear") { showSettings = true }
                         Button("Reminders…", systemImage: "bell") { showReminders = true }
                         Button("Sign Out", role: .destructive) { auth.signOut() }
                     } label: {
@@ -83,6 +85,9 @@ struct DeckListView: View {
             }
             .sheet(isPresented: $showReminders) {
                 ReminderSettingsView()
+            }
+            .sheet(isPresented: $showSettings) {
+                SettingsView()
             }
             .fullScreenCover(item: $session) { session in
                 ReviewView(session: session)
