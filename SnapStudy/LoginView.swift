@@ -70,7 +70,7 @@ struct LoginView: View {
             Spacer()
         }
         .padding(24)
-        .background(theme.isClassic ? nil : theme.background.ignoresSafeArea())
+        .themedPage()
     }
 
     private func submit(_ action: @escaping () async -> Void) {

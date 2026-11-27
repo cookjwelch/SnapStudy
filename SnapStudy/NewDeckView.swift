@@ -55,7 +55,7 @@ struct NewDeckView: View {
                     failedView(message)
                 }
             }
-            .background(theme.isClassic ? nil : theme.background.ignoresSafeArea())
+            .themedPage()
             .navigationTitle("New Deck")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

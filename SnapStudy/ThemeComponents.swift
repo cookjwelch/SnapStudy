@@ -298,7 +298,11 @@ private struct PageModifier: ViewModifier {
         if theme.isClassic {
             content
         } else {
-            content.background(theme.background.ignoresSafeArea())
+            // Fill the whole screen first, so a narrow screen like a loading spinner
+            // still gets the ivory page edge to edge.
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(theme.background.ignoresSafeArea())
         }
     }
 }
