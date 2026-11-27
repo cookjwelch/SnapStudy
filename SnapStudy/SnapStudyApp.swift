@@ -47,6 +47,10 @@ struct RootView: View {
     @AppStorage(LabsKey.siriAndWidgets) private var siriAndWidgetsEnabled = false
     @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
     @AppStorage(LabsKey.conceptMap) private var conceptMapEnabled = false
+    @AppStorage(ThemeChoice.storageKey) private var themeChoice = ThemeChoice.defaultChoice.rawValue
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var appearance: ThemeChoice { ThemeChoice(stored: themeChoice) }
 
     /// Everything the reminders depend on. When any of it changes, they get rescheduled.
     private struct ReminderInputs: Equatable {
@@ -105,6 +109,13 @@ struct RootView: View {
         }
         .fullScreenCover(isPresented: $showRoutedConceptMap) {
             ConceptMapView()
+        }
+        // The Appearance choice. Set last so every screen, sheet and cover gets it.
+        // "Heights: always light" also keeps the system parts (lists, sheets) light.
+        .environment(\.theme, Theme.resolve(appearance, colorScheme: colorScheme))
+        .preferredColorScheme(appearance == .heightsAlwaysLight ? .light : nil)
+        .onChange(of: themeChoice, initial: true) {
+            SharedDefaults.mirrorTheme()
         }
     }
 

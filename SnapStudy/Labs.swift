@@ -31,4 +31,11 @@ enum SharedDefaults {
             destination.set(source.bool(forKey: key), forKey: key)
         }
     }
+
+    /// Copies the Appearance choice into the shared storage so the widget can follow it.
+    static func mirrorTheme(from source: UserDefaults = .standard, to destination: UserDefaults? = shared) {
+        guard let destination else { return }
+        let choice = ThemeChoice(stored: source.string(forKey: ThemeChoice.storageKey))
+        destination.set(choice.rawValue, forKey: ThemeChoice.storageKey)
+    }
 }

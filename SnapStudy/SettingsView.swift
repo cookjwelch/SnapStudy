@@ -11,6 +11,8 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                AppearanceSection()
+
                 Section {
                     Toggle(isOn: $conceptMapEnabled) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -82,6 +84,71 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+}
+
+/// Classic or Heights. The change applies to the whole app right away.
+struct AppearanceSection: View {
+    @AppStorage(ThemeChoice.storageKey) private var themeChoice = ThemeChoice.defaultChoice.rawValue
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// The picker works with ThemeChoice; storage keeps the raw text.
+    private var selection: Binding<ThemeChoice> {
+        Binding {
+            ThemeChoice(stored: themeChoice)
+        } set: { choice in
+            themeChoice = choice.rawValue
+        }
+    }
+
+    var body: some View {
+        Section {
+            Picker("Appearance", selection: selection) {
+                ForEach(ThemeChoice.allCases) { choice in
+                    HStack(spacing: 12) {
+                        ThemeSwatch(theme: Theme.resolve(choice, colorScheme: colorScheme))
+                        Text(choice.title)
+                    }
+                    .tag(choice)
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } header: {
+            Text("Appearance")
+        } footer: {
+            Text("Heights follows dark mode unless you pick always light.")
+        }
+    }
+}
+
+/// A tiny preview of a theme: its background with a card, a gold bar and a main button.
+struct ThemeSwatch: View {
+    let theme: Theme
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 6)
+                .fill(theme.background)
+            VStack(spacing: 3) {
+                VStack(spacing: 0) {
+                    Rectangle()
+                        .fill(theme.accent)
+                        .frame(height: 2)
+                    Rectangle()
+                        .fill(theme.surface)
+                }
+                .clipShape(.rect(cornerRadius: 2))
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(theme.primary)
+                    .frame(height: 5)
+            }
+            .padding(4)
+        }
+        .frame(width: 34, height: 26)
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.quaternary, lineWidth: 0.5))
+        // The name next to it says which theme this is.
+        .accessibilityHidden(true)
     }
 }
 

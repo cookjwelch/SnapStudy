@@ -49,6 +49,10 @@ SnapStudy/
   Views/ReminderSettingsView.swift Reminder on/off toggle and time picker (@AppStorage)
   Views/SettingsView.swift        Settings sheet with the Labs toggles (experimental features)
   App/Labs.swift                  LabsKey: @AppStorage keys for the Labs flags (default off)
+  App/ThemeChoice.swift           Appearance choice (Classic, Heights, always light) and light or night (pure, tested, shared with the widget)
+  App/HeightsPalette.swift        Heights colors as hex plus the WCAG contrast check (pure, tested)
+  App/Theme.swift                 Theme tokens, .classic and .heights values, @Environment(\.theme)
+  Views/ThemeComponents.swift     ThemedCard, ThemedHeader, ThemedSectionLabel, rating and primary button styles
   Models/ConceptMap.swift         ConceptNode, ConceptLink, ConceptMap (Phase A)
   Services/ForceLayout.swift      Hand-written force-directed graph layout (pure, tested)
   Services/ConceptMapBuilder.swift Two Gemini passes: concepts per deck, then merges and links
@@ -98,6 +102,7 @@ SnapStudyTests/
   SharedDefaultsTests.swift
   StudySnapshotTests.swift
   IntentRepliesTests.swift
+  ThemeTests.swift
 ```
 
 ## Data model
