@@ -50,6 +50,8 @@ struct RootView: View {
     @AppStorage(LabsKey.conceptMap) private var conceptMapEnabled = false
     @AppStorage(ThemeChoice.storageKey) private var themeChoice = ThemeChoice.defaultChoice.rawValue
     @Environment(\.colorScheme) private var colorScheme
+    /// True after "I have an account" on the welcome screen.
+    @State private var wantsLogin = false
 
     private var appearance: ThemeChoice { ThemeChoice(stored: themeChoice) }
 
@@ -62,10 +64,14 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if auth.uid != nil {
+            switch GuestFlow.screen(isSignedIn: auth.uid != nil, guestModeEnabled: BetaConfig.guestModeEnabled,
+                                    wantsLogin: wantsLogin) {
+            case .home:
                 DeckListView()
-            } else {
-                LoginView()
+            case .welcome:
+                WelcomeView(onHaveAccount: { wantsLogin = true })
+            case .login:
+                LoginView(onBack: BetaConfig.guestModeEnabled ? { wantsLogin = false } : nil)
             }
         }
         .onChange(of: auth.uid, initial: true) { _, uid in

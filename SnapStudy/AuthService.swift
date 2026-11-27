@@ -6,15 +6,30 @@ import Observation
 @Observable
 final class AuthService {
     private(set) var uid: String?
+    /// True for someone using the app as a guest (anonymous sign-in).
+    private(set) var isAnonymous = false
     var errorMessage: String?
+
+    /// What happened when a guest tried to create an account.
+    enum UpgradeResult: Equatable {
+        case upgraded
+        /// The email already has an account, so the guest can sign in to it instead.
+        case accountExists
+        case failed
+    }
 
     @ObservationIgnored private var handle: AuthStateDidChangeListenerHandle?
 
     init() {
         uid = Auth.auth().currentUser?.uid
+        isAnonymous = Auth.auth().currentUser?.isAnonymous ?? false
         handle = Auth.auth().addStateDidChangeListener { [weak self] _, user in
             let newUID = user?.uid
-            Task { @MainActor in self?.uid = newUID }
+            let anonymous = user?.isAnonymous ?? false
+            Task { @MainActor in
+                self?.uid = newUID
+                self?.isAnonymous = anonymous
+            }
         }
     }
 
@@ -35,6 +50,38 @@ final class AuthService {
         } catch {
             print("😡 ERROR: \(error.localizedDescription) creating account for \(email)")
             errorMessage = Self.friendlyMessage(for: error)
+        }
+    }
+
+    /// "Try it now": a real account with no email, so scanning and studying work right away.
+    func signInAsGuest() async {
+        errorMessage = nil
+        do {
+            try await Auth.auth().signInAnonymously()
+        } catch {
+            print("😡 ERROR: \(error.localizedDescription) signing in as a guest")
+            errorMessage = Self.friendlyMessage(for: error)
+        }
+    }
+
+    /// Turns the guest into an email account. Linking keeps the same uid, so every deck
+    /// and card stays where it is and nothing has to be copied.
+    func upgrade(email: String, password: String) async -> UpgradeResult {
+        errorMessage = nil
+        guard let user = Auth.auth().currentUser, user.isAnonymous else { return .failed }
+        do {
+            try await user.link(with: EmailAuthProvider.credential(withEmail: email, password: password))
+            isAnonymous = Auth.auth().currentUser?.isAnonymous ?? false
+            return .upgraded
+        } catch {
+            print("😡 ERROR: \(error.localizedDescription) linking a guest to \(email)")
+            switch AuthErrorCode(rawValue: (error as NSError).code) {
+            case .emailAlreadyInUse, .credentialAlreadyInUse:
+                return .accountExists
+            default:
+                errorMessage = Self.friendlyMessage(for: error)
+                return .failed
+            }
         }
     }
 
@@ -59,6 +106,11 @@ final class AuthService {
     }
 
     func signOut() {
-        try? Auth.auth().signOut()
+        do {
+            try Auth.auth().signOut()
+        } catch {
+            print("😡 ERROR: \(error.localizedDescription) signing out")
+            errorMessage = error.localizedDescription
+        }
     }
 }

@@ -31,6 +31,12 @@ struct ReviewView: View {
             queue = session.cards
             didLoad = true
         }
+        // A finished real session counts toward the guest banner's second appearance.
+        .onChange(of: queue.isEmpty) {
+            if queue.isEmpty && didLoad && reviewedCount > 0 && !session.isPractice {
+                GuestFlow.recordCompletedSession()
+            }
+        }
         // A success tap on Good and Easy, a light tap on Again and Hard. Classic stays silent.
         .sensoryFeedback(trigger: feedbackCount) { _, _ in
             theme.isClassic ? nil : (lastWasSuccess ? .success : .impact(weight: .light))

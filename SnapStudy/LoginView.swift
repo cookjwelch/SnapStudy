@@ -3,6 +3,8 @@ import SwiftUI
 struct LoginView: View {
     @Environment(AuthService.self) private var auth
     @Environment(\.theme) private var theme
+    /// Set when the welcome screen opened this one, so there is a way back.
+    var onBack: (() -> Void)?
     @State private var email = ""
     @State private var password = ""
     @State private var isWorking = false
@@ -70,6 +72,13 @@ struct LoginView: View {
             Spacer()
         }
         .padding(24)
+        .overlay(alignment: .topLeading) {
+            if let onBack {
+                Button("Back", systemImage: "chevron.left", action: onBack)
+                    .padding(.leading, 12)
+                    .padding(.top, 8)
+            }
+        }
         .themedPage()
     }
 

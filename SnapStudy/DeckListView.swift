@@ -18,6 +18,10 @@ struct DeckListView: View {
     @State private var showReminders = false
     @State private var showSettings = false
     @State private var showConceptMap = false
+    @State private var showCreateAccount = false
+    @State private var confirmGuestSignOut = false
+    @AppStorage(GuestFlow.dismissalsKey) private var bannerDismissals = 0
+    @AppStorage(GuestFlow.sessionsKey) private var completedSessions = 0
     @State private var session: ReviewSession?
     @AppStorage(LabsKey.conceptMap) private var conceptMapEnabled = false
     @Environment(\.theme) private var theme
@@ -40,6 +44,15 @@ struct DeckListView: View {
                         HeightsDueBand(count: store.dueCards().count, onStart: startReview)
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
+                    }
+                }
+
+                if GuestFlow.shouldShowBanner(isGuest: auth.isAnonymous, deckCount: store.decks.count,
+                                              completedSessions: completedSessions, dismissals: bannerDismissals) {
+                    Section {
+                        GuestBanner(onCreate: { showCreateAccount = true },
+                                    onDismiss: { bannerDismissals += 1 })
+                            .themedRow()
                     }
                 }
 
@@ -100,11 +113,26 @@ struct DeckListView: View {
                     Menu {
                         Button("Settings…", systemImage: "gear") { showSettings = true }
                         Button("Reminders…", systemImage: "bell") { showReminders = true }
-                        Button("Sign Out", role: .destructive) { auth.signOut() }
+                        if auth.isAnonymous {
+                            Button("Create Account…", systemImage: "person.badge.plus") { showCreateAccount = true }
+                            Button("Sign Out…", role: .destructive) { confirmGuestSignOut = true }
+                        } else {
+                            Button("Sign Out", role: .destructive) { auth.signOut() }
+                        }
                     } label: {
                         Label("Account", systemImage: "person.crop.circle")
                     }
                 }
+            }
+            .sheet(isPresented: $showCreateAccount) {
+                CreateAccountView()
+            }
+            // A guest's decks live only on this account, so signing out loses them.
+            .confirmationDialog("Guest decks will be lost. Create an account first?",
+                                isPresented: $confirmGuestSignOut, titleVisibility: .visible) {
+                Button("Create Account") { showCreateAccount = true }
+                Button("Sign Out Anyway", role: .destructive) { auth.signOut() }
+                Button("Cancel", role: .cancel) {}
             }
             .sheet(isPresented: $showNewDeck) {
                 NewDeckView()

@@ -39,7 +39,11 @@ SnapStudy/
   Services/PDFPageRenderer.swift  PDFKit: PDF pages to images plus their built-in text (max 20)
   Services/PagePlanner.swift      Picks diagram pages to send to Gemini as images (pure function)
   Services/CardGenerator.swift    Prompt, JSON schema and Gemini call that returns a GeneratedDeck
-  Services/AuthService.swift      Email/password auth state
+  Services/AuthService.swift      Email, guest (anonymous) auth state, and guest to account upgrade
+  App/BetaConfig.swift            Beta switches: guestModeEnabled, privacy policy URL
+  App/GuestFlow.swift             Which screen to show and when the guest banner appears (pure, tested)
+  Views/WelcomeView.swift         First screen: Try it now (guest) or I have an account
+  Views/CreateAccountView.swift   Guest to account sheet, plus the home screen guest banner
   Services/DeckStore.swift        Firestore listeners, queries (due cards, stage counts), writes
   Views/LoginView.swift
   Views/DeckListView.swift        Home screen with due banner and deck list, plus ReviewSession
@@ -104,6 +108,7 @@ SnapStudyTests/
   StudySnapshotTests.swift
   IntentRepliesTests.swift
   ThemeTests.swift
+  GuestFlowTests.swift
 ```
 
 ## Data model

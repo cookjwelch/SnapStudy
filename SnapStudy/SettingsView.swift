@@ -3,6 +3,8 @@ import SwiftUI
 /// App settings. For now it holds the Labs section with the experimental features.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(AuthService.self) private var auth
+    @State private var showCreateAccount = false
     @AppStorage(LabsKey.conceptMap) private var conceptMapEnabled = false
     @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
     @AppStorage(LabsKey.coldCallNaturalVoice) private var naturalVoiceEnabled = false
@@ -11,6 +13,17 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if auth.isAnonymous {
+                    Section {
+                        Button("Create account") { showCreateAccount = true }
+                    } header: {
+                        Text("Guest")
+                    } footer: {
+                        Text("You're using SnapStudy as a guest. Guest decks live only on this account and disappear if the app is deleted.")
+                    }
+                    .themedRow(.plain)
+                }
+
                 AppearanceSection()
 
                 Section {
@@ -78,6 +91,9 @@ struct SettingsView: View {
                 #endif
             }
             .themedListBackground()
+            .sheet(isPresented: $showCreateAccount) {
+                CreateAccountView()
+            }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
