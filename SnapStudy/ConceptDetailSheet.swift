@@ -45,6 +45,8 @@ struct ConceptDetailSheet: View {
                     }
                 }
             }
+            .listSectionSpacing(.compact)
+            .contentMargins(.top, 4, for: .scrollContent)
             .navigationTitle(concept.name)
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -117,8 +119,8 @@ struct ConceptDetailSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name)
                         .foregroundStyle(.primary)
-                    // Reads in the link's direction, e.g. "drives Customer Lifetime Value".
-                    Text(neighbor.outgoing ? "This \(neighbor.label) \(name)" : "\(name) \(neighbor.label) this")
+                    // The arrow shows the link's direction: "→ drives" means this concept drives it.
+                    Text(neighbor.outgoing ? "→ \(neighbor.label)" : "← \(neighbor.label)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -130,7 +132,12 @@ struct ConceptDetailSheet: View {
                 }
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        // VoiceOver reads the full relationship, e.g. "Net Present Value drives Customer Lifetime Value".
+        .accessibilityLabel(neighbor.outgoing
+            ? "\(concept.name) \(neighbor.label) \(name)\(crossCourse ? ", other course" : "")"
+            : "\(name) \(neighbor.label) \(concept.name)\(crossCourse ? ", other course" : "")")
+        .accessibilityHint("Shows this concept.")
     }
 
     private func start(_ plan: (cards: [Card], isPractice: Bool), title: String) {

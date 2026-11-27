@@ -38,15 +38,19 @@ enum ConceptMapQueries {
         return due.isEmpty ? (cards, true) : (due, false)
     }
 
-    /// Every concept with its mastery, weakest first. Unstudied concepts count as 0,
-    /// ties are broken by name so the order never jumps around.
+    /// Every concept with its mastery: studied concepts weakest first, then the
+    /// ones not studied yet. Ties are broken by name so the order never jumps around.
     static func weakestFirst(_ map: ConceptMap, cardsById: [String: Card])
         -> [(node: ConceptNode, mastery: Double?)] {
         map.nodes
             .map { ($0, ConceptMastery.mastery(of: $0.cardIds, in: cardsById)) }
             .sorted { a, b in
-                let scoreA = a.1 ?? 0, scoreB = b.1 ?? 0
-                return scoreA != scoreB ? scoreA < scoreB : a.0.name < b.0.name
+                switch (a.1, b.1) {
+                case let (scoreA?, scoreB?) where scoreA != scoreB: return scoreA < scoreB
+                case (.some, nil): return true
+                case (nil, .some): return false
+                default: return a.0.name < b.0.name
+                }
             }
     }
 

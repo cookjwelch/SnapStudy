@@ -61,8 +61,9 @@ struct ConceptMapQueriesTests {
             "c": card("c", dueInDays: 0, interval: 0, reviewed: false),                              // k2 unstudied
             "d": card("d", dueInDays: 1, interval: 2),                                               // k3 middling
         ]
+        // Studied concepts weakest first, then the unstudied one.
         let order = ConceptMapQueries.weakestFirst(map, cardsById: cards).map(\.node.id)
-        #expect(order == ["k2", "k3", "k1"])
+        #expect(order == ["k3", "k1", "k2"])
     }
 
     @Test func deckFilterHidesOtherCourses() {

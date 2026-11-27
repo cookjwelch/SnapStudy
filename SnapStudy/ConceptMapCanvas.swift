@@ -240,7 +240,8 @@ struct ConceptMapCanvas: View {
         // Labels fade in as the dots spread apart on screen, like Obsidian.
         // Small maps show them at the fit zoom; big maps need a pinch first.
         let spacing = (layout.size.width * layout.size.height / CGFloat(max(nodes.count, 1))).squareRoot() * 0.8 * s
-        let labelOpacity = min(max((spacing - 40) / 30, 0), 1)
+        // A short ramp, so labels are either hidden or clearly readable, not faint.
+        let labelOpacity = min(max((spacing - 40) / 12, 0), 1)
 
         var labels: [(index: Int, center: CGPoint, radius: CGFloat, opacity: CGFloat)] = []
         for (index, node) in layout.nodes.enumerated() {
