@@ -125,13 +125,14 @@ struct CardWidgetView: View {
             Text(isRevealed ? "Answer" : "Question")
                 .font(.caption.bold())
                 .foregroundStyle(.tint)
+            // Answers run longer than questions, so they get a slightly smaller font.
+            // No custom transition: widgets redraw as still snapshots, and WidgetKit's
+            // own fade keeps the label, text and buttons in step.
             Text(isRevealed ? card.back : card.front)
-                .font(isLarge ? .title3 : .headline)
+                .font(isLarge ? .title3 : (isRevealed ? .subheadline : .headline))
                 .lineLimit(isLarge ? 8 : 3)
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .id("\(card.id)-\(isRevealed)")
-                .transition(.push(from: .bottom))
             Spacer(minLength: 0)
             if isRevealed {
                 RatingButtons(cardId: card.id, isLarge: isLarge)

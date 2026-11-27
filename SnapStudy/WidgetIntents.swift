@@ -1,9 +1,10 @@
 import AppIntents
-import WidgetKit
 
 // Shared with the widget extension. These run when a widget button is tapped,
 // without opening the app, so they only touch the App Group snapshot and queue.
 // No Firebase. The app applies queued ratings the next time it opens.
+// The system redraws the widget by itself as soon as perform() returns, so the
+// intents don't ask for a reload (a second reload could race and show old data).
 
 /// "Show answer" on the widget.
 struct RevealAnswerIntent: AppIntent {
@@ -25,7 +26,6 @@ struct RevealAnswerIntent: AppIntent {
             return .result()
         }
         snapshot.revealing(cardId).save(to: defaults)
-        WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }
 }
@@ -56,7 +56,6 @@ struct RateWidgetCardIntent: AppIntent {
         }
         PendingRatingQueue(defaults: defaults).append(PendingRating(cardId: cardId, rating: rating, ratedAt: .now))
         snapshot.removing(cardId).save(to: defaults)
-        WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }
 }
