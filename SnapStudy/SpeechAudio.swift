@@ -121,3 +121,40 @@ enum SpeechAudio {
         }
     }
 }
+
+/// Turns a stream of audio pieces into what actually plays. The newest audio is
+/// held back, so when the stream ends the whole ending can still be trimmed and
+/// faded. Used by the natural voice and by the debug static check. Pure, tested.
+struct StreamAssembler {
+    let sampleRate: Double
+    private let holdBack: Int
+    private var held: [Float] = []
+    private var isFirst = true
+
+    init(sampleRate: Double, holdBackSeconds: Double) {
+        self.sampleRate = sampleRate
+        holdBack = Int(sampleRate * holdBackSeconds)
+    }
+
+    /// True until the first piece has been handed out.
+    var nothingPlayedYet: Bool { isFirst }
+
+    /// Adds newly arrived audio. Returns the part older than the held-back
+    /// window, ready to play now, or nil if everything is still held back.
+    mutating func add(_ samples: [Float]) -> [Float]? {
+        held += samples
+        guard held.count > holdBack else { return nil }
+        let ready = Array(held.prefix(held.count - holdBack))
+        held.removeFirst(ready.count)
+        defer { isFirst = false }
+        return SpeechAudio.cleaned(ready, sampleRate: sampleRate, isStart: isFirst, isEnd: false)
+    }
+
+    /// The cleaned ending, once the stream is over. If words already played,
+    /// an ending with no words in it is only noise, so it shrinks to a short fade.
+    mutating func finish() -> [Float] {
+        defer { held = [] }
+        return SpeechAudio.cleaned(held, sampleRate: sampleRate, isStart: isFirst, isEnd: true,
+                                   keepIfNoWords: isFirst)
+    }
+}

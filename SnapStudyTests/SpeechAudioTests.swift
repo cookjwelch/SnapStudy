@@ -104,3 +104,43 @@ struct SpeechAudioTests {
         #expect(cleaned.count <= word.count + Int(rate * SpeechAudio.tailPadding))
     }
 }
+
+struct StreamAssemblerTests {
+    let rate = 24_000.0
+
+    func tone(_ seconds: Double) -> [Float] {
+        (0..<Int(rate * seconds)).map { Float(sin(Double($0) * 0.2)) * 0.5 }
+    }
+
+    /// Plays audio through the assembler in 70 ms pieces, like the voice stream.
+    func play(_ samples: [Float]) -> [[Float]] {
+        var assembler = StreamAssembler(sampleRate: rate, holdBackSeconds: 0.6)
+        var pieces = stride(from: 0, to: samples.count, by: 1_680)
+            .map { Array(samples[$0..<min($0 + 1_680, samples.count)]) }
+            .compactMap { assembler.add($0) }
+        pieces.append(assembler.finish())
+        return pieces
+    }
+
+    @Test func nothingIsLostOrDuplicatedInTheMiddle() {
+        let speech = tone(2)
+        let played = play(speech).flatMap { $0 }
+        // Past the short fade-in, the first second plays exactly as it arrived.
+        #expect(played[200..<24_000] == speech[200..<24_000])
+    }
+
+    @Test func theEndingIsTrimmedAndFadedLikeAWholeClip() {
+        let speech = tone(1.5)
+        let noise = (0..<Int(rate * 0.3)).map { $0.isMultiple(of: 2) ? Float(0.002) : Float(-0.002) }
+        let played = play(speech + noise).flatMap { $0 }
+        #expect(played.count <= speech.count + Int(rate * SpeechAudio.tailPadding))
+        #expect(played.last == 0)
+    }
+
+    @Test func aShortLineIsHeldUntilTheEndAndStillPlays() {
+        // Shorter than the hold-back window: nothing is ready early, all of it plays at the end.
+        let pieces = play(tone(0.4))
+        #expect(pieces.count == 1)
+        #expect(pieces[0].count > 0)
+    }
+}

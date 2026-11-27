@@ -10,8 +10,9 @@ import Observation
 /// recognizer, so the transcript, silence detection and Hold to talk work the
 /// same as with the iPhone voice.
 ///
-/// Each line plays as one whole clip, which measured clean. To keep the wait short,
-/// the next question is fetched ahead of time while the student is answering.
+/// To keep the wait short:
+/// - the next question is fetched ahead of time, as a whole clip, while the student answers;
+/// - other lines (feedback, follow-ups) are streamed, so they start as soon as audio arrives.
 ///
 /// Any problem (no network, a slow reply, bad audio) means the iPhone voice reads
 /// that line instead, so a cold call never stalls.
@@ -25,6 +26,9 @@ final class NaturalSpeechIO: SpeechIO {
     /// Silence played after every line, so the speaker finishes cleanly before
     /// the player pauses or the microphone starts.
     static let trailingSilence = 0.12
+    /// How much of a streamed line is held back until the stream ends, so its ending
+    /// can still be trimmed and faded.
+    static let streamHoldBack = 0.6
     /// After this many failed lines in a row, the iPhone voice takes over for good.
     static let failuresBeforeGivingUp = 2
 
@@ -55,7 +59,8 @@ final class NaturalSpeechIO: SpeechIO {
 
     /// Lines fetched ahead of time, by their text.
     @ObservationIgnored private var prefetched: [String: Task<SpokenAudio?, Never>] = [:]
-    /// The line being fetched, so it can be cancelled.
+    /// The line being streamed or fetched, so it can be cancelled.
+    @ObservationIgnored private var streamTask: Task<Bool, Never>?
     @ObservationIgnored private var fetchTask: Task<SpokenAudio?, Never>?
     // Playback of the current line.
     @ObservationIgnored private var buffersPlaying = 0
@@ -134,7 +139,7 @@ final class NaturalSpeechIO: SpeechIO {
         await system.speak(text)
     }
 
-    /// Plays a prefetched line if there is one, otherwise fetches it whole. False on failure.
+    /// Plays a prefetched line if there is one, otherwise streams it. False on failure.
     private func speakNaturally(_ text: String) async -> Bool {
         guard startPlayer() else { return false }
         defer { engine.pause() }   // A paused player can't crackle between lines.
@@ -142,8 +147,11 @@ final class NaturalSpeechIO: SpeechIO {
         if let pending = prefetched.removeValue(forKey: text), let audio = await pending.value {
             return stopRequested ? true : await playWhole(audio)
         }
-        // Each line plays as one whole clip. Streaming it in about 45 small pieces
-        // was faster to start, but the joins could crackle at the end of a line.
+        // Lines that weren't prefetched (feedback and follow-ups) are streamed, so they
+        // start as soon as the first audio arrives.
+        if await stream(text) { return true }
+        // Streaming didn't work, so try one whole-line request.
+        guard !stopRequested else { return true }
         let model = model
         let fetch = Task { await Self.fetchWhole(text, with: model) }
         fetchTask = fetch
@@ -160,6 +168,48 @@ final class NaturalSpeechIO: SpeechIO {
             schedule(samples, sampleRate: audio.sampleRate)
             scheduleSilence(sampleRate: audio.sampleRate)
         }
+        return true
+    }
+
+    /// Streams one line. The newest 0.6 s is always held back, so when the stream
+    /// ends the whole ending  can still be trimmed and faded.
+    private func stream(_ text: String) async -> Bool {
+        buffersPlaying = 0
+        allScheduled = false
+        let task = Task { () -> Bool in
+            var assembler: StreamAssembler?
+            do {
+                for try await response in try model.generateContentStream(text) {
+                    for part in response.candidates.first?.content.parts ?? [] {
+                        guard let audio = part as? InlineDataPart, audio.mimeType.hasPrefix("audio/") else { continue }
+                        if assembler == nil {
+                            let rate = Self.sampleRate(from: audio.mimeType)
+                            guard rewire(for: rate) else { return false }
+                            assembler = StreamAssembler(sampleRate: rate, holdBackSeconds: Self.streamHoldBack)
+                        }
+                        if stopRequested { return true }
+                        if let ready = assembler?.add(SpeechAudio.samples(fromPCM16: audio.data)), let rate = assembler?.sampleRate {
+                            schedule(ready, sampleRate: rate)
+                        }
+                    }
+                }
+            } catch {
+                print("😡 ERROR: \(error) streaming natural voice audio")
+                // Keep whatever already played. With no audio at all, the iPhone voice takes over.
+                if assembler == nil { return false }
+            }
+            guard var assembler else { return false }
+            // After a stop, the held-back tail must not play at the start of the next line.
+            if stopRequested || Task.isCancelled { return true }
+            schedule(assembler.finish(), sampleRate: assembler.sampleRate)
+            scheduleSilence(sampleRate: assembler.sampleRate)
+            return true
+        }
+        streamTask = task
+        defer { streamTask = nil }
+        let spoke = await task.value
+        guard spoke, !Task.isCancelled else { return spoke }
+        await waitForPlayback()
         return true
     }
 
@@ -227,6 +277,7 @@ final class NaturalSpeechIO: SpeechIO {
 
     func stopSpeaking() {
         stopRequested = true
+        streamTask?.cancel()
         fetchTask?.cancel()
         player.stop()
         buffersPlaying = 0
