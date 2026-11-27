@@ -95,7 +95,6 @@ struct DueCountView: View {
                 Spacer(minLength: 0)
                 Text("\(snapshot.dueCount)")
                     .font(.system(.largeTitle, design: .rounded).bold())
-                    .contentTransition(.numericText())
                 Text(snapshot.dueCount == 1 ? "card due" : "cards due")
                     .font(.headline)
                 if let deck = entry.busiestDeck {
@@ -136,16 +135,17 @@ struct CardWidgetView: View {
             Spacer(minLength: 0)
             if isRevealed {
                 RatingButtons(cardId: card.id, isLarge: isLarge)
+                    .transition(.identity)
             } else {
                 Button(intent: RevealAnswerIntent(cardId: card.id)) {
                     Label("Show answer", systemImage: "eye")
                         .frame(maxWidth: .infinity)
                 }
                 .tint(.accentColor)
+                .transition(.identity)
             }
             HStack(spacing: 4) {
                 Text("\(snapshot.dueCount)")
-                    .contentTransition(.numericText())
                 Text("due · \(card.deckTitle)")
                     .lineLimit(1)
             }
@@ -193,7 +193,6 @@ struct LockScreenView: View {
             } else if let snapshot = entry.snapshot, snapshot.dueCount > 0 {
                 Label("\(snapshot.dueCount) due", systemImage: "rectangle.stack")
                     .font(.headline)
-                    .contentTransition(.numericText())
                 if let card = snapshot.nextDue.first {
                     Text(card.front)
                         .font(.caption)
@@ -231,6 +230,10 @@ struct SnapStudyWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: StudyProvider()) { entry in
             StudyWidgetView(entry: entry)
+                // No animation between states. By default a widget blurs and fades
+                // its text when the content changes, and that animation can stall
+                // on screen and leave the old card showing. Instant is always right.
+                .contentTransition(.identity)
                 .containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName("Cards Due")
