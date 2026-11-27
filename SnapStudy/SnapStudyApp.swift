@@ -39,6 +39,9 @@ struct RootView: View {
     @AppStorage(ReminderSettings.enabledKey) private var remindersOn = false
     @AppStorage(ReminderSettings.minutesKey) private var reminderMinutes = ReminderSettings.defaultMinutes
     @Environment(\.scenePhase) private var scenePhase
+    @State private var router = AppRouter.shared
+    /// A review opened by Siri or Shortcuts.
+    @State private var routedSession: ReviewSession?
     @AppStorage(LabsKey.siriAndWidgets) private var siriAndWidgetsEnabled = false
     @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
     @AppStorage(LabsKey.conceptMap) private var conceptMapEnabled = false
@@ -82,6 +85,33 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) {
             if scenePhase == .active { store.drainPendingRatings() }
+        }
+        // Siri and Shortcuts set a route. It waits until the user is signed in
+        // and the cards have loaded, then opens.
+        .onChange(of: router.pending, initial: true) { openPendingRoute() }
+        .onChange(of: store.hasLoadedCards) { openPendingRoute() }
+        .fullScreenCover(item: $routedSession) { session in
+            ReviewView(session: session)
+        }
+    }
+
+    /// Opens the screen an App Intent asked for. A review with nothing due
+    /// becomes a practice round, so Siri never opens an empty screen.
+    private func openPendingRoute() {
+        guard let route = router.pending, auth.uid != nil, store.hasLoadedCards else { return }
+        router.pending = nil
+        switch route {
+        case .review(let deckId):
+            let deck = store.decks.first { $0.id == deckId }
+            let title = deck?.title ?? "All Decks"
+            let due = store.dueCards(in: deck)
+            if !due.isEmpty {
+                routedSession = ReviewSession(title: title, cards: due)
+            } else {
+                let all = deck.map { store.cards(in: $0) } ?? store.cards
+                guard !all.isEmpty else { return }
+                routedSession = ReviewSession(title: "Practice: \(title)", cards: all.shuffled(), isPractice: true)
+            }
         }
     }
 

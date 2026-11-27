@@ -1,3 +1,4 @@
+import AppIntents
 import Foundation
 import WidgetKit
 
@@ -36,7 +37,16 @@ enum WidgetSync {
         let previous = StudySnapshot.load(from: shared)
         StudySnapshot.make(decks: decks, cards: cards, revealedCardId: previous?.revealedCardId).save(to: shared)
         WidgetCenter.shared.reloadAllTimelines()
+
+        // When decks are added, renamed or deleted, teach Siri the new names.
+        let titles = decks.map(\.title)
+        if titles != lastDeckTitles {
+            lastDeckTitles = titles
+            SnapStudyShortcuts.updateAppShortcutParameters()
+        }
     }
+
+    private static var lastDeckTitles: [String] = []
 
     /// Removes the snapshot, for example after signing out, so no one else's cards show.
     static func clear() {

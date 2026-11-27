@@ -1,0 +1,92 @@
+import AppIntents
+import SwiftUI
+
+/// "Quiz me on Fixed Income in SnapStudy": opens a review of that deck's due cards,
+/// or of every due card when no deck is named.
+struct StartReviewIntent: AppIntent {
+    static let title: LocalizedStringResource = "Start Review"
+    static let description = IntentDescription("Opens SnapStudy into a review of a deck's due cards.")
+    /// Starts in the background so it can say no without opening the app when
+    /// the Labs flag is off, then brings the app forward to show the review.
+    static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
+
+    @Parameter(title: "Deck")
+    var deck: DeckEntity?
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard IntentReplies.isEnabled else {
+            return .result(dialog: "\(IntentReplies.flagOff)")
+        }
+        // Read the count fresh from the snapshot, in case the deck parameter is old.
+        let snapshot = StudySnapshot.load(from: AppGroup.defaults)
+        let due = deck.map { picked in snapshot?.decks.first { $0.id == picked.id }?.dueCount ?? picked.dueCount }
+            ?? snapshot?.dueCount ?? 0
+
+        // perform() doesn't run on the main actor, so hop there to hand over the route.
+        let deckId = deck?.id
+        await MainActor.run { AppRouter.shared.pending = .review(deckId: deckId) }
+        if systemContext.currentMode.canContinueInForeground {
+            try await continueInForeground(nil, alwaysConfirm: false)
+        }
+        return .result(dialog: "\(IntentReplies.startReview(deckTitle: deck?.title, dueCount: due))")
+    }
+}
+
+/// "How many cards are due in SnapStudy": answers without opening the app.
+struct DueCountIntent: AppIntent {
+    static let title: LocalizedStringResource = "Cards Due"
+    static let description = IntentDescription("Tells you how many cards are due in each deck.")
+    static let supportedModes: IntentModes = .background
+
+    func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
+        guard IntentReplies.isEnabled else {
+            return .result(dialog: "\(IntentReplies.flagOff)", view: DueCountSnippet(decks: []))
+        }
+        let snapshot = StudySnapshot.load(from: AppGroup.defaults)
+        return .result(dialog: "\(IntentReplies.dueCount(snapshot))",
+                       view: DueCountSnippet(decks: snapshot?.decks ?? []))
+    }
+}
+
+/// The small card Siri shows under its answer: due cards per deck.
+struct DueCountSnippet: View {
+    let decks: [DeckSummary]
+
+    var body: some View {
+        let due = decks.filter { $0.dueCount > 0 }.sorted { $0.dueCount > $1.dueCount }.prefix(5)
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(due)) { deck in
+                HStack {
+                    Text(deck.title).lineLimit(1)
+                    Spacer()
+                    Text("\(deck.dueCount)").bold().monospacedDigit()
+                }
+            }
+        }
+        .padding()
+    }
+}
+
+/// The Siri phrases. Apple requires the app name in every phrase.
+struct SnapStudyShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: StartReviewIntent(),
+            phrases: [
+                "Quiz me on \(\.$deck) in \(.applicationName)",
+                "Study \(\.$deck) in \(.applicationName)",
+                "Start my \(.applicationName) review",
+            ],
+            shortTitle: "Start Review",
+            systemImageName: "rectangle.stack"
+        )
+        AppShortcut(
+            intent: DueCountIntent(),
+            phrases: [
+                "How many cards are due in \(.applicationName)",
+            ],
+            shortTitle: "Cards Due",
+            systemImageName: "number.circle"
+        )
+    }
+}

@@ -3,7 +3,7 @@ import Foundation
 // Shared with the widget extension, so this file uses Foundation only. No Firebase.
 
 /// The App Group that the app, its widget and its App Intents share.
-enum AppGroup {
+nonisolated enum AppGroup {
     static let identifier = "group.com.cook.SnapStudy"
 
     /// The shared storage, or nil if the App Group isn't set up for this target.
@@ -17,7 +17,7 @@ enum AppGroup {
 }
 
 /// One due card, trimmed down for the widget.
-struct WidgetCard: Codable, Hashable, Identifiable {
+nonisolated struct WidgetCard: Codable, Hashable, Identifiable {
     var id: String          // Firestore card id
     var deckId: String
     var deckTitle: String
@@ -26,7 +26,7 @@ struct WidgetCard: Codable, Hashable, Identifiable {
 }
 
 /// A deck's name and how many of its cards are due, for the widget and intents.
-struct DeckSummary: Codable, Hashable, Identifiable {
+nonisolated struct DeckSummary: Codable, Hashable, Identifiable {
     var id: String
     var title: String
     var dueCount: Int
@@ -34,7 +34,7 @@ struct DeckSummary: Codable, Hashable, Identifiable {
 
 /// What the widget and intents know about your studying. The app writes it
 /// to the shared App Group storage, and they read it without Firebase.
-struct StudySnapshot: Codable {
+nonisolated struct StudySnapshot: Codable {
     var updatedAt: Date
     var dueCount: Int
     var nextDue: [WidgetCard]       // up to 10, oldest due first
@@ -78,7 +78,7 @@ struct StudySnapshot: Codable {
 }
 
 /// A rating given from the widget, waiting for the app to apply it.
-struct PendingRating: Codable, Hashable {
+nonisolated struct PendingRating: Codable, Hashable {
     var cardId: String
     var rating: Int          // Rating.rawValue
     var ratedAt: Date
@@ -86,7 +86,7 @@ struct PendingRating: Codable, Hashable {
 
 /// The ratings the widget has queued up. The widget appends, and the app reads,
 /// applies and then removes what it handled. Pure logic, unit tested.
-struct PendingRatingQueue {
+nonisolated struct PendingRatingQueue {
     static let storageKey = "widget.pendingRatings"
     let defaults: UserDefaults?
 

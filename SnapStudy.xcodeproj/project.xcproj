@@ -33,8 +33,7 @@
           "exclusions": [
             "Info.plist",
           ],
-        },
-        {
+        }, {
           "target": "SnapStudyWidgetExtension",
           "inclusions": [
             "StudySnapshot.swift",
