@@ -219,7 +219,7 @@ enum ConceptMapBuilder {
         These concepts come from several course decks of one MBA student.
         1. Merge concepts that are the same idea ONLY when they come from the SAME deck. Keep the clearest one as "into". Never merge concepts from different decks.
         2. Propose links between related concepts. Use meaningful relationships such as "is a type of", "is used to calculate", "depends on", "contrasts with", "drives", "is measured by".
-        3. Links between concepts from DIFFERENT decks are the most valuable. Include every genuine one, but never invent a weak connection. When two decks cover the same idea, link them with a specific relationship, or with "is the same idea as" if nothing more specific fits.
+        3. Links between concepts from DIFFERENT decks are the most valuable. Include every genuine one, but never invent a weak connection. When two decks cover the same idea, link them with a specific relationship, or with "is the same idea as" if nothing more specific fits. Look especially for ideas that one course teaches and another course applies (for example a formula from one course used to make a decision in another).
         - Each concept should have 1 to 5 links.
         - "label" is a 2 to 5 word verb phrase that reads from "from" to "to".
         - Use only the ids listed.

@@ -27,6 +27,8 @@ struct ConceptMapCanvas: View {
     /// Makes the map a bit taller than wide to suit a portrait phone. Tuned on a
     /// test graph: stronger values push dots against the sides.
     static let verticalStretch: CGFloat = 1.4
+    /// How strong the mastery colors are. Below 1 keeps the map soft, like Obsidian.
+    static let dotOpacity: Double = 0.55
 
     init(map: ConceptMap, cardsById: [String: Card], selectedId: Binding<String?>) {
         self.map = map
@@ -239,7 +241,9 @@ struct ConceptMapCanvas: View {
 
             let dot = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius,
                                              width: radius * 2, height: radius * 2))
-            canvas.fill(dot, with: .color(level.color.opacity(isHighlighted ? 1 : 0.2)))
+            // Soft, Obsidian-like colors. The selected dot is drawn at full strength.
+            let strength: Double = concept.id == selectedId ? 1 : (isHighlighted ? Self.dotOpacity : 0.12)
+            canvas.fill(dot, with: .color(level.color.opacity(strength)))
             if concept.id == selectedId {
                 let ring = Path(ellipseIn: CGRect(x: center.x - radius - 3, y: center.y - radius - 3,
                                                   width: radius * 2 + 6, height: radius * 2 + 6))
