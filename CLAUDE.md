@@ -64,7 +64,7 @@ SnapStudy/
   Services/ColdCallGrader.swift   Gemini call that grades a spoken answer, with professor tones
   Services/SystemSpeechIO.swift   SpeechIO protocol plus Apple speech: speak, listen, live transcript, level
   Views/ColdCallMicControls.swift Level meter and the answer button (tap or Hold to talk)
-  Services/NaturalSpeechIO.swift  Labs: Gemini text-to-speech voice (streamed, next question prefetched)
+  Services/NaturalSpeechIO.swift  Labs: Gemini text-to-speech voice (whole clips, next question prefetched)
   Services/SpeechAudio.swift      Trims noise after the last word and fades clip edges (pure, tested)
   Models/StudySnapshot.swift      Widget snapshot and widget ratings queue (Foundation only, shared with the widget)
   Intents/DeckEntity.swift        Deck as an App Entity, plus DeckQuery reading the shared snapshot
