@@ -184,4 +184,26 @@ final class DeckStore {
         batch.deleteDocument(user.collection("decks").document(deckId))
         try await batch.commit()
     }
+
+    // MARK: - Concept map (Labs)
+
+    /// One-time read of the saved concept map, or nil if none was built yet.
+    /// Not a live listener, so nothing runs unless the map screen asks for it.
+    func loadConceptMap() async throws -> ConceptMap? {
+        guard let uid else { throw StoreError.notSignedIn }
+        let snapshot = try await conceptMapRef(uid).getDocument()
+        guard snapshot.exists else { return nil }
+        return try snapshot.data(as: ConceptMap.self)
+    }
+
+    /// Saves the map as one document, replacing the previous one.
+    func saveConceptMap(_ map: ConceptMap) async throws {
+        guard let uid else { throw StoreError.notSignedIn }
+        let encoded = try Firestore.Encoder().encode(map)
+        try await conceptMapRef(uid).setData(encoded)
+    }
+
+    private func conceptMapRef(_ uid: String) -> DocumentReference {
+        userRef(uid).collection("conceptMaps").document("current")
+    }
 }

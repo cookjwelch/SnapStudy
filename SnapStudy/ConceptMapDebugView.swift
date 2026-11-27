@@ -5,7 +5,10 @@ import SwiftUI
 /// checked before the real AI-built map exists. Opened from Settings > Labs.
 struct ConceptMapDebugView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(DeckStore.self) private var store
     @State private var layout: ForceLayout?
+    @State private var isBuilding = false
+    @State private var buildStatus: String?
     private let graph = FakeConceptGraph()
 
     var body: some View {
@@ -22,12 +25,60 @@ struct ConceptMapDebugView: View {
             }
         }
         .padding()
+        // A2 check: run both AI passes on the real decks, save, and load back.
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 6) {
+                Button(isBuilding ? "Building…" : "Build from my decks (debug)") {
+                    Task { await buildRealMap() }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(isBuilding)
+                if let buildStatus {
+                    Text(buildStatus)
+                        .font(.caption)
+                        .multilineTextAlignment(.center)
+                }
+            }
+            .padding(.bottom)
+        }
         .onAppear { layout = makeLayout() }
         .navigationTitle("Layout Preview")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // Starts again from the same seeded positions, so it settles the same way.
             Button("Reset") { layout = makeLayout() }
+        }
+    }
+
+    private func buildRealMap() async {
+        isBuilding = true
+        defer { isBuilding = false }
+        let start = Date.now
+        do {
+            let map = try await ConceptMapBuilder.build(decks: store.decks, cards: store.cards) { progress in
+                switch progress {
+                case .readingDecks(let count): buildStatus = "Reading \(count) decks…"
+                case .connecting: buildStatus = "Connecting ideas…"
+                }
+            }
+            try await store.saveConceptMap(map)
+            guard let loaded = try await store.loadConceptMap() else {
+                buildStatus = "Saved, but loading it back found nothing."
+                return
+            }
+            let crossCourse = loaded.links.filter { ConceptGraphCleaner.isCrossCourse($0, in: loaded.nodes) }
+            let seconds = Int(Date.now.timeIntervalSince(start).rounded())
+            buildStatus = "Built in \(seconds)s, saved and reloaded: \(loaded.nodes.count) concepts, \(loaded.links.count) links (\(crossCourse.count) cross-course)."
+
+            // Details for the Xcode console.
+            let names = Dictionary(uniqueKeysWithValues: loaded.nodes.map { ($0.id, $0.name) })
+            print("CONCEPT MAP: \(loaded.nodes.map(\.name).joined(separator: ", "))")
+            for link in crossCourse {
+                print("CROSS-COURSE: \(names[link.from] ?? link.from) \(link.label) \(names[link.to] ?? link.to)")
+            }
+        } catch {
+            print("😡 ERROR: \(error.localizedDescription) building the concept map")
+            buildStatus = error.localizedDescription
         }
     }
 

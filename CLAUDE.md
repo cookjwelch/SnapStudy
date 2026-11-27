@@ -51,6 +51,8 @@ SnapStudy/
   App/Labs.swift                  LabsKey: @AppStorage keys for the Labs flags (default off)
   Models/ConceptMap.swift         ConceptNode, ConceptLink, ConceptMap (Phase A)
   Services/ForceLayout.swift      Hand-written force-directed graph layout (pure, tested)
+  Services/ConceptMapBuilder.swift Two Gemini passes: concepts per deck, then merges and links
+  Services/ConceptGraphCleaner.swift Cleans the AI graph: aliases, merges, link caps (pure, tested)
   Views/ConceptMapDebugView.swift DEBUG only: fake 30-node graph to check the layout engine
   Views/ReviewView.swift          Flip-card review with Again/Hard/Good/Easy and FlashcardView
   Views/DocumentScannerView.swift VisionKit wrapper
@@ -60,6 +62,7 @@ SnapStudyTests/
   ReminderPlannerTests.swift
   PagePlannerTests.swift
   ForceLayoutTests.swift
+  ConceptGraphCleanerTests.swift
 ```
 
 ## Data model
@@ -70,6 +73,7 @@ Firestore layout:
 users/{uid}/decks/{deckId}   title, createdAt, sourcePageCount
 users/{uid}/cards/{cardId}   deckId, front, back, ease, interval, reps, lapses, dueDate, lastReviewed
 users/{uid}/reviews/{reviewId} cardId, deckId, rating, date (one per rating, for the Stats chart)
+users/{uid}/conceptMaps/current  one ConceptMap document (Labs: Concept Map)
 ```
 
 Cards are stored flat under the user (not nested under decks) so "due today across all decks" stays a simple query. DeckStore keeps everything in memory with real-time snapshot listeners and filters locally. Data per user is small, so this is fine.
