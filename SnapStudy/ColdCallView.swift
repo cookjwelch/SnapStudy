@@ -16,6 +16,14 @@ struct ColdCallSetupView: View {
     @AppStorage(LabsKey.coldCallUpdatesSchedule) private var updatesSchedule = true
     @AppStorage(LabsKey.coldCallNaturalVoice) private var naturalVoice = false
     @State private var session: ColdCallSession?
+    /// The spoken-question rewrite, started as soon as this screen opens.
+    @State private var preparedQuestions: Task<[String: String], Never>?
+
+    /// What the rewrite depends on. Changing either one starts it over.
+    private struct RewriteChoice: Equatable {
+        let length: Int
+        let tone: ColdCallTone
+    }
 
     var body: some View {
         NavigationStack {
@@ -51,7 +59,8 @@ struct ColdCallSetupView: View {
                                               concept: concept, length: length, tone: tone,
                                               holdToTalk: holdToTalk, updatesSchedule: updatesSchedule,
                                               store: store,
-                                              speech: naturalVoice ? NaturalSpeechIO() : SystemSpeechIO())
+                                              speech: naturalVoice ? NaturalSpeechIO() : SystemSpeechIO(),
+                                              preparedQuestions: preparedQuestions)
                 } label: {
                     Text("Start cold call").font(.headline).frame(maxWidth: .infinity)
                 }
@@ -59,6 +68,13 @@ struct ColdCallSetupView: View {
                 .controlSize(.large)
                 .disabled(cards.isEmpty)
                 .padding()
+            }
+            // Start rewording the questions now, while the options are being picked.
+            .task(id: RewriteChoice(length: length, tone: tone)) {
+                preparedQuestions?.cancel()
+                let queue = ColdCallPolicy.queue(from: cards, fillingWith: extraCards, length: length)
+                let tone = tone
+                preparedQuestions = Task { await ColdCallGrader.spokenQuestions(for: queue, tone: tone) }
             }
             .fullScreenCover(item: $session, onDismiss: { dismiss() }) { session in
                 ColdCallView(session: session)

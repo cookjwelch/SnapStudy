@@ -85,9 +85,15 @@ final class ColdCallSession: Identifiable {
 
     /// `extraCards` fill the session when `cards` runs out, like a concept's neighbors.
     /// `concept` is a key term for speech recognition.
+    @ObservationIgnored private let preparedQuestions: Task<[String: String], Never>?
+
+    /// `preparedQuestions` is the spoken-question rewrite, started early on the setup
+    /// screen so it is usually done by the time the session begins.
     init(title: String, cards: [Card], extraCards: [Card] = [], concept: String? = nil, length: Int,
-         tone: ColdCallTone, holdToTalk: Bool, updatesSchedule: Bool, store: DeckStore, speech: SpeechIO) {
+         tone: ColdCallTone, holdToTalk: Bool, updatesSchedule: Bool, store: DeckStore, speech: SpeechIO,
+         preparedQuestions: Task<[String: String], Never>? = nil) {
         self.title = title
+        self.preparedQuestions = preparedQuestions
         self.queue = ColdCallPolicy.queue(from: cards, fillingWith: extraCards, length: length)
         self.concept = concept
         self.tone = tone
@@ -115,7 +121,12 @@ final class ColdCallSession: Identifiable {
         } else {
             notice = "Microphone or speech recognition is off, so you'll type your answers."
         }
-        let spoken = await ColdCallGrader.spokenQuestions(for: queue, tone: tone)
+        let spoken: [String: String]
+        if let preparedQuestions {
+            spoken = await preparedQuestions.value
+        } else {
+            spoken = await ColdCallGrader.spokenQuestions(for: queue, tone: tone)
+        }
         let questions = queue.map { card in card.id.flatMap { spoken[$0] } ?? card.front }
         for (index, card) in queue.enumerated() {
             guard !ended else { break }

@@ -111,6 +111,14 @@ struct ColdCallDebugView: View {
             }
             .disabled(isCheckingVoice)
             if isCheckingVoice { ProgressView() }
+            Button("Time the AI calls") {
+                Task {
+                    isCheckingVoice = true
+                    voiceCheck = await ColdCallGrader.timingCheck(cards: Array(store.cards.prefix(8)))
+                    isCheckingVoice = false
+                }
+            }
+            .disabled(isCheckingVoice || store.cards.isEmpty)
             Button("Check clip edges") {
                 Task {
                     isCheckingVoice = true

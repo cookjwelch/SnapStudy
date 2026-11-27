@@ -38,6 +38,10 @@ enum ColdCallGrader {
         let firstAnswer: String
     }
 
+    /// Grading and rewording don't need deep reasoning, so the model thinks briefly.
+    /// That makes both calls noticeably faster.
+    private static let thinking = ThinkingConfig(thinkingLevel: .low)
+
     private static let schema = Schema.object(properties: [
         "verdict": .enumeration(values: ColdCallVerdict.allCases.map(\.rawValue)),
         "rating": .enumeration(values: ["again", "hard", "good", "easy"]),
@@ -80,7 +84,8 @@ enum ColdCallGrader {
             do {
                 let model = FirebaseAI.firebaseAI(backend: .googleAI()).generativeModel(
                     modelName: modelName,
-                    generationConfig: GenerationConfig(responseMIMEType: "application/json", responseSchema: schema),
+                    generationConfig: GenerationConfig(responseMIMEType: "application/json", responseSchema: schema,
+                                                       thinkingConfig: thinking),
                     requestOptions: RequestOptions(timeout: 15)
                 )
                 let response = try await model.generateContent(prompt)
@@ -134,7 +139,8 @@ enum ColdCallGrader {
             do {
                 let model = FirebaseAI.firebaseAI(backend: .googleAI()).generativeModel(
                     modelName: modelName,
-                    generationConfig: GenerationConfig(responseMIMEType: "application/json", responseSchema: questionsSchema),
+                    generationConfig: GenerationConfig(responseMIMEType: "application/json", responseSchema: questionsSchema,
+                                                       thinkingConfig: thinking),
                     requestOptions: RequestOptions(timeout: 10)
                 )
                 let response = try await model.generateContent(prompt)
@@ -161,3 +167,30 @@ enum ColdCallGrader {
         }
     }
 }
+
+#if DEBUG
+extension ColdCallGrader {
+    /// Debug check: times the two Cold Call AI calls on real cards and reports how
+    /// many questions came back, so a rejected setting can't fail silently.
+    static func timingCheck(cards: [Card]) async -> String {
+        let start = Date.now
+        let questions = await spokenQuestions(for: cards, tone: .supportive)
+        let rewrite = Date.now.timeIntervalSince(start)
+        var lines = ["Rewrite: \(String(format: "%.1f", rewrite)) s for \(cards.count) cards, \(questions.count) questions back"]
+        for card in cards.prefix(2) {
+            let gradeStart = Date.now
+            do {
+                let grade = try await self.grade(question: card.front, referenceAnswer: card.back,
+                                                 transcript: card.back, tone: .supportive)
+                lines.append("Grade: \(String(format: "%.1f", Date.now.timeIntervalSince(gradeStart))) s, \(grade.verdict.rawValue)")
+            } catch {
+                lines.append("Grade failed: \(error.localizedDescription)")
+            }
+        }
+        if let first = cards.first, let spoken = first.id.flatMap({ questions[$0] }) {
+            lines.append("Example: \(first.front) -> \(spoken)")
+        }
+        return lines.joined(separator: "\n")
+    }
+}
+#endif
