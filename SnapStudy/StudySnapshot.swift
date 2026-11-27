@@ -2,6 +2,20 @@ import Foundation
 
 // Shared with the widget extension, so this file uses Foundation only. No Firebase.
 
+/// The App Group that the app, its widget and its App Intents share.
+enum AppGroup {
+    static let identifier = "group.com.cook.SnapStudy"
+
+    /// The shared storage, or nil if the App Group isn't set up for this target.
+    static var defaults: UserDefaults? {
+        guard let defaults = UserDefaults(suiteName: identifier) else {
+            print("😡 ERROR: Could not open the App Group storage \(identifier)")
+            return nil
+        }
+        return defaults
+    }
+}
+
 /// One due card, trimmed down for the widget.
 struct WidgetCard: Codable, Hashable, Identifiable {
     var id: String          // Firestore card id

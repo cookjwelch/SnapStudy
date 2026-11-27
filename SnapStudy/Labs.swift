@@ -16,19 +16,13 @@ enum LabsKey {
 /// The App Group storage shared by the app, its widget and its App Intents.
 /// The widget can't read the app's normal UserDefaults, so anything it needs is copied here.
 enum SharedDefaults {
-    static let appGroup = "group.com.cook.SnapStudy"
+    static let appGroup = AppGroup.identifier
 
     /// The Labs flags the widget and intents check. Copied over by `mirrorLabsFlags`.
     static let mirroredFlags = [LabsKey.siriAndWidgets, LabsKey.coldCall, LabsKey.conceptMap]
 
     /// The shared storage, or nil if the App Group isn't set up for this target.
-    static var shared: UserDefaults? {
-        guard let defaults = UserDefaults(suiteName: appGroup) else {
-            print("😡 ERROR: Could not open the App Group storage \(appGroup)")
-            return nil
-        }
-        return defaults
-    }
+    static var shared: UserDefaults? { AppGroup.defaults }
 
     /// Copies each Labs flag from the app's settings into the shared storage.
     static func mirrorLabsFlags(from source: UserDefaults = .standard, to destination: UserDefaults? = shared) {

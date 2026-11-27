@@ -75,6 +75,9 @@ Demo/live-scan-slide.pdf          Printable slide to scan live in the demo (made
   Views/ColdCallDebugView.swift   DEBUG only: grade a typed answer to check the grader and follow-ups
   Views/ReviewView.swift          Flip-card review with Again/Hard/Good/Easy and FlashcardView
   Views/DocumentScannerView.swift VisionKit wrapper
+SnapStudyWidget/                  Widget extension (never imports Firebase; reads StudySnapshot from the App Group)
+  SnapStudyWidget.swift           Small "Cards Due" widget: due count, busiest deck, caught up and refresh states
+  SnapStudyWidgetBundle.swift     Widget entry point
 SnapStudyTests/
   SchedulerTests.swift
   ReviewStatsTests.swift
