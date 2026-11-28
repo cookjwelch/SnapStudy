@@ -47,6 +47,7 @@ SnapStudy/
   Services/UsageLimiter.swift     Daily AI limits per user in users/{uid}/usage/{day} (rules pure, tested)
   Services/AnalyticsService.swift Typed analytics events, once-a-day active_day, opt-out (rules pure, tested)
   Models/CardFlag.swift           FlagReason and the CardFeedback report (Foundation only, tested)
+  Views/EditCardSheet.swift       Edit a card's question and answer from review or Cold Call (schedule untouched)
   Views/FlagCardSheet.swift       Flag a bad card, then edit, delete or keep it
   Views/WelcomeView.swift         First screen: Try it now (guest) or I have an account
   Views/CreateAccountView.swift   Guest to account sheet, plus the home screen guest banner

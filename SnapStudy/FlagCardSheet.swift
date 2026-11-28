@@ -129,7 +129,7 @@ struct FlagCardSheet: View {
         Section {
             Button("Save changes") {
                 // Only the words change. The schedule stays exactly as it was.
-                var edited = card
+                var edited = store.cards.first { $0.id == card.id } ?? card
                 edited.front = front
                 edited.back = back
                 store.save(edited)

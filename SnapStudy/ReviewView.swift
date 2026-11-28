@@ -21,6 +21,7 @@ struct ReviewView: View {
     @State private var againCount = 0
     @State private var didLogCompletion = false
     @State private var flaggingCard: Card?
+    @State private var editingCard: Card?
 
     var body: some View {
         Group {
@@ -53,6 +54,13 @@ struct ReviewView: View {
                 queue.removeAll { $0.id == card.id }
                 resetToQuestion()
             })
+        }
+        // Fix a typo or a wrong answer without leaving the session. The card keeps its
+        // place in the queue and its schedule.
+        .sheet(item: $editingCard) { card in
+            EditCardSheet(card: card) { edited in
+                if let index = queue.firstIndex(where: { $0.id == edited.id }) { queue[index] = edited }
+            }
         }
         // A success tap on Good and Easy, a light tap on Again and Hard. Classic stays silent.
         .sensoryFeedback(trigger: feedbackCount) { _, _ in
@@ -96,7 +104,7 @@ struct ReviewView: View {
 
                 FlashcardView(card: card, showAnswer: $showAnswer)
                     .id(card.id)
-                    .overlay(alignment: .topTrailing) { flagButton(for: card) }
+                    .overlay(alignment: .topTrailing) { cornerButtons(for: card) }
 
                 Spacer()
 
@@ -173,7 +181,7 @@ struct ReviewView: View {
 
                 FlashcardView(card: card, showAnswer: $showAnswer)
                     .id(card.id)
-                    .overlay(alignment: .topTrailing) { flagButton(for: card) }
+                    .overlay(alignment: .topTrailing) { cornerButtons(for: card) }
                     .overlay { HeightsShimmer(trigger: shimmerCount) }
 
                 Spacer(minLength: 0)
@@ -303,6 +311,29 @@ struct ReviewView: View {
         reviewedCount += 1
         celebrate(success: gotIt)
         resetToQuestion()
+    }
+
+    /// Edit (always) and flag (answer side only), together in the card's top-right corner,
+    /// clear of the QUESTION label and the question text.
+    private func cornerButtons(for card: Card) -> some View {
+        HStack(spacing: 0) {
+            editButton(for: card)
+            flagButton(for: card)
+        }
+    }
+
+    /// A small pencil, on both sides of the card.
+    private func editButton(for card: Card) -> some View {
+        Button {
+            editingCard = card
+        } label: {
+            Image(systemName: "pencil")
+                .font(.body)
+                .foregroundStyle(theme.isClassic ? AnyShapeStyle(.secondary) : AnyShapeStyle(theme.textMuted))
+                .frame(width: 44, height: 44)
+        }
+        .accessibilityLabel("Edit this card")
+        .padding(.top, theme.isClassic ? 0 : 6)
     }
 
     /// A small flag in the card's top corner, shown on the answer side.

@@ -206,6 +206,7 @@ private struct ColdCallTurnStatus: View {
 private struct ColdCallTurnControls: View {
     let session: ColdCallSession
     @State private var typed = ""
+    @State private var editingCard: Card?
     @Environment(\.theme) private var theme
 
     var body: some View {
@@ -253,9 +254,22 @@ private struct ColdCallTurnControls: View {
                 .controlSize(.large)
                 .opacity(session.isWaitingForNext ? 1 : 0)
                 .disabled(!session.isWaitingForNext)
+                // Fix the card while the answer is fresh. Only the words change, not the schedule.
+                if let card = session.turns.last?.card {
+                    Button {
+                        editingCard = card
+                    } label: {
+                        Label("Edit card", systemImage: "pencil").frame(maxWidth: .infinity)
+                    }
+                    .themedSecondaryButton()
+                    .controlSize(.regular)
+                }
             default:
                 EmptyView()
             }
+        }
+        .sheet(item: $editingCard) { card in
+            EditCardSheet(card: card)
         }
     }
 }
