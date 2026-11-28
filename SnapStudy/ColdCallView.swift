@@ -16,6 +16,7 @@ struct ColdCallSetupView: View {
     @AppStorage(LabsKey.coldCallHoldToTalk) private var holdToTalk = false
     @AppStorage(LabsKey.coldCallUpdatesSchedule) private var updatesSchedule = true
     @AppStorage(LabsKey.coldCallNaturalVoice) private var naturalVoice = false
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
     @State private var session: ColdCallSession?
     /// The spoken-question rewrite, started as soon as this screen opens.
     @State private var preparedQuestions: Task<[String: String], Never>?
@@ -45,7 +46,9 @@ struct ColdCallSetupView: View {
                     Toggle("Hold to talk", isOn: $holdToTalk)
                     Toggle("Update my study schedule", isOn: $updatesSchedule)
                 } footer: {
-                    Text("Hold to talk only listens while you hold the button, which works better in a noisy room. With the schedule off, the cold call is practice only and nothing is saved.")
+                    Text(voiceOverOn
+                         ? "With VoiceOver on, the microphone only listens after you double tap Answer out loud, so VoiceOver itself is never recorded. Double tap again when you're done. With the schedule off, the cold call is practice only and nothing is saved."
+                         : "Hold to talk only listens while you hold the button, which works better in a noisy room. With the schedule off, the cold call is practice only and nothing is saved.")
                 }
                 .themedRow(.plain)
             }
@@ -61,7 +64,7 @@ struct ColdCallSetupView: View {
                 Button {
                     session = ColdCallSession(title: title, cards: cards, extraCards: extraCards,
                                               concept: concept, length: length, tone: tone,
-                                              holdToTalk: holdToTalk, updatesSchedule: updatesSchedule,
+                                              holdToTalk: holdToTalk || voiceOverOn, updatesSchedule: updatesSchedule,
                                               store: store,
                                               speech: naturalVoice ? NaturalSpeechIO() : SystemSpeechIO(),
                                               preparedQuestions: preparedQuestions)
@@ -134,6 +137,28 @@ struct ColdCallView: View {
 private struct ColdCallTurnView: View {
     let session: ColdCallSession
     @Environment(\.theme) private var theme
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
+    @AccessibilityFocusState private var focus: ColdCallFocus?
+
+    /// VoiceOver focus follows the session, so a blind student never has to hunt for the
+    /// next control. It only moves after the professor has finished speaking, so VoiceOver
+    /// and the professor's voice never talk over each other.
+    private func moveFocus() {
+        guard voiceOverOn else { return }
+        switch session.phase {
+        case .waitingToTalk:
+            focus = .answer
+        case .typing:
+            focus = .typing
+        case .manualRating:
+            focus = .rating
+        case .feedback where session.isWaitingForNext:
+            // The badge says the verdict and when the card comes back; Next is one swipe after it.
+            focus = session.scheduleNote != nil ? .badge : .next
+        default:
+            break
+        }
+    }
 
     var body: some View {
         VStack(spacing: 20) {
@@ -150,7 +175,7 @@ private struct ColdCallTurnView: View {
                             .font(theme.display(24, relativeTo: .title2, classic: .app(.title2, weight: .semibold)))
                             .foregroundStyle(theme.textPrimary)
                             .accessibilityAddTraits(.isHeader)
-                        ColdCallTurnStatus(session: session)
+                        ColdCallTurnStatus(session: session, focus: $focus)
                         if let notice = session.notice {
                             Label(notice, systemImage: "info.circle")
                                 .font(theme.text(.footnote))
@@ -159,16 +184,24 @@ private struct ColdCallTurnView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                ColdCallTurnControls(session: session)
+                ColdCallTurnControls(session: session, focus: $focus)
             }
         }
         .padding()
+        .onChange(of: session.phase) { moveFocus() }
+        .onChange(of: session.isWaitingForNext) { moveFocus() }
     }
+}
+
+/// The controls VoiceOver focus can jump to during a cold call.
+private enum ColdCallFocus: Hashable {
+    case answer, typing, rating, badge, next
 }
 
 /// The middle of the screen: live transcript, thinking, or the verdict and feedback.
 private struct ColdCallTurnStatus: View {
     let session: ColdCallSession
+    var focus: AccessibilityFocusState<ColdCallFocus?>.Binding
     @Environment(\.theme) private var theme
 
     var body: some View {
@@ -188,6 +221,7 @@ private struct ColdCallTurnStatus: View {
                 .font(theme.text(.title3))
             if let note = session.scheduleNote {
                 ScheduleBadge(note: note)
+                    .accessibilityFocused(focus, equals: .badge)
             }
         case .manualRating:
             Text("Couldn't grade that one. How did you do?")
@@ -205,6 +239,7 @@ private struct ColdCallTurnStatus: View {
 /// The bottom of the screen: whatever the student can do in this phase.
 private struct ColdCallTurnControls: View {
     let session: ColdCallSession
+    var focus: AccessibilityFocusState<ColdCallFocus?>.Binding
     @State private var typed = ""
     @State private var editingCard: Card?
     @Environment(\.theme) private var theme
@@ -216,9 +251,11 @@ private struct ColdCallTurnControls: View {
                 if session.holdToTalk {
                     ListenButton(holdToTalk: true, isListening: session.phase == .listening,
                                  start: { session.beginHold() }, finish: { session.endHold() })
+                        .accessibilityFocused(focus, equals: .answer)
                 } else {
                     ListenButton(holdToTalk: false, isListening: true,
                                  start: {}, finish: { session.finishAnswer() })
+                        .accessibilityFocused(focus, equals: .answer)
                 }
                 Button("Type instead") { session.typeInstead() }
                     .font(theme.text(.footnote))
@@ -226,6 +263,7 @@ private struct ColdCallTurnControls: View {
                 TextField("Type your answer", text: $typed, axis: .vertical)
                     .themedField()
                     .lineLimit(2...5)
+                    .accessibilityFocused(focus, equals: .typing)
                 Button {
                     session.submitTyped(typed)
                     typed = ""
@@ -237,9 +275,13 @@ private struct ColdCallTurnControls: View {
             case .manualRating:
                 HStack {
                     ForEach(Rating.allCases) { rating in
-                        Button(rating.label) { session.chooseRating(rating) }
-                            .ratingButton(rating)
-                            .frame(maxWidth: .infinity)
+                        // VoiceOver lands on the first choice, Again.
+                        if rating == .again {
+                            manualRatingButton(rating)
+                                .accessibilityFocused(focus, equals: .rating)
+                        } else {
+                            manualRatingButton(rating)
+                        }
                     }
                 }
             case .feedback:
@@ -254,6 +296,9 @@ private struct ColdCallTurnControls: View {
                 .controlSize(.large)
                 .opacity(session.isWaitingForNext ? 1 : 0)
                 .disabled(!session.isWaitingForNext)
+                // Hidden from VoiceOver until it can be used, so a swipe never lands on a dead button.
+                .accessibilityHidden(!session.isWaitingForNext)
+                .accessibilityFocused(focus, equals: .next)
                 // Fix the card while the answer is fresh. Only the words change, not the schedule.
                 if let card = session.turns.last?.card {
                     Button {
@@ -271,6 +316,12 @@ private struct ColdCallTurnControls: View {
         .sheet(item: $editingCard) { card in
             EditCardSheet(card: card)
         }
+    }
+
+    private func manualRatingButton(_ rating: Rating) -> some View {
+        Button(rating.label) { session.chooseRating(rating) }
+            .ratingButton(rating)
+            .frame(maxWidth: .infinity)
     }
 }
 
@@ -431,7 +482,8 @@ extension ColdCallSession {
         let updatesSchedule = defaults.object(forKey: LabsKey.coldCallUpdatesSchedule) as? Bool ?? true
         let naturalVoice = defaults.bool(forKey: LabsKey.coldCallNaturalVoice)
         return ColdCallSession(title: title, cards: cards, length: length, tone: tone,
-                               holdToTalk: defaults.bool(forKey: LabsKey.coldCallHoldToTalk),
+                               // VoiceOver users answer with a double tap, so VoiceOver isn't recorded.
+                               holdToTalk: defaults.bool(forKey: LabsKey.coldCallHoldToTalk) || UIAccessibility.isVoiceOverRunning,
                                updatesSchedule: updatesSchedule, store: store,
                                speech: naturalVoice ? NaturalSpeechIO() : SystemSpeechIO())
     }

@@ -21,6 +21,7 @@ struct LoginView: View {
                 Image(systemName: "doc.viewfinder")
                     .font(.system(size: 56))
                     .foregroundStyle(.tint)
+                    .accessibilityHidden(true)
                 Text("SnapStudy")
                     .font(theme.display(40, relativeTo: .largeTitle, weight: .bold, classic: .app(.largeTitle, weight: .bold)))
                     .foregroundStyle(theme.textPrimary)
