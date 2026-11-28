@@ -138,6 +138,7 @@ final class ColdCallSession: Identifiable {
         ended = true
         if voiceAvailable { speech.end() }
         phase = .summary
+        logCompletion()
     }
 
     /// Stops at any time. Ratings already given are kept.
@@ -155,6 +156,7 @@ final class ColdCallSession: Identifiable {
         nextContinuation = nil
         // Show the summary right away, even if the questions are still being prepared.
         phase = .summary
+        logCompletion()
     }
 
     private func runTurn(_ card: Card, question: String) async {
@@ -232,6 +234,18 @@ final class ColdCallSession: Identifiable {
             notice = error.localizedDescription
             return nil
         }
+    }
+
+    private var didLogCompletion = false
+
+    /// One review_completed event per cold call, counts only.
+    private func logCompletion() {
+        guard !didLogCompletion else { return }
+        didLogCompletion = true
+        let ratings = finishedTurns.compactMap(\.rating)
+        AnalyticsService.reviewCompleted(cardsReviewed: ratings.count,
+                                         againCount: ratings.filter { $0 == .again }.count,
+                                         source: .coldCall)
     }
 
     /// Saves the rating with the same store method review sessions use, unless

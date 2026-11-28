@@ -17,6 +17,9 @@ struct ReviewView: View {
     @State private var feedbackCount = 0
     @State private var lastWasSuccess = false
     @State private var shimmerCount = 0
+    /// For the review_completed analytics event.
+    @State private var againCount = 0
+    @State private var didLogCompletion = false
 
     var body: some View {
         Group {
@@ -35,8 +38,11 @@ struct ReviewView: View {
         .onChange(of: queue.isEmpty) {
             if queue.isEmpty && didLoad && reviewedCount > 0 && !session.isPractice {
                 GuestFlow.recordCompletedSession()
+                logCompletion()
             }
         }
+        // Closing early still counts, as long as at least one card was rated.
+        .onDisappear { logCompletion() }
         // A success tap on Good and Easy, a light tap on Again and Hard. Classic stays silent.
         .sensoryFeedback(trigger: feedbackCount) { _, _ in
             theme.isClassic ? nil : (lastWasSuccess ? .success : .impact(weight: .light))
@@ -265,6 +271,7 @@ struct ReviewView: View {
 
     private func rate(_ rating: Rating, _ card: Card) {
         let updated = store.record(rating, for: card)
+        if rating == .again { againCount += 1 }
         queue.removeFirst()
         if rating == .again {
             queue.append(updated)
@@ -283,6 +290,13 @@ struct ReviewView: View {
         reviewedCount += 1
         celebrate(success: gotIt)
         resetToQuestion()
+    }
+
+    /// Logs the session once. Only counts, never card text. Practice sessions rate nothing.
+    private func logCompletion() {
+        guard !didLogCompletion, !session.isPractice, reviewedCount > 0 else { return }
+        didLogCompletion = true
+        AnalyticsService.reviewCompleted(cardsReviewed: reviewedCount, againCount: againCount, source: session.source)
     }
 
     /// Heights only: the haptic, plus the shimmer when the answer was good

@@ -7,6 +7,8 @@ struct ReviewSession: Identifiable {
     let cards: [Card]
     /// Practice quizzes cards without saving ratings, so schedules and stats don't change.
     var isPractice = false
+    /// Where the session came from, for the review_completed analytics event.
+    var source: ReviewSource = .app
 }
 
 /// Home screen: today's due count plus every deck.

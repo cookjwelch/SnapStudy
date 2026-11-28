@@ -132,6 +132,8 @@ final class DeckStore {
         let entries = queue.all()
         guard !entries.isEmpty else { return }
         let existing = Set(cards.compactMap(\.id))
+        var applied = 0
+        var again = 0
         for entry in PendingRatingQueue.resolve(entries, existingCardIds: existing) {
             guard let card = cards.first(where: { $0.id == entry.cardId }) else { continue }
             guard let rating = Rating(rawValue: entry.rating) else {
@@ -139,7 +141,10 @@ final class DeckStore {
                 continue
             }
             record(rating, for: card, source: ReviewLog.widgetSource, at: entry.ratedAt)
+            applied += 1
+            if rating == .again { again += 1 }
         }
+        AnalyticsService.reviewCompleted(cardsReviewed: applied, againCount: again, source: .widget)
         // Everything read is handled, including duplicates and deleted cards.
         queue.remove(entries)
     }

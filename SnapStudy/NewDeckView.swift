@@ -14,6 +14,7 @@ struct NewDeckView: View {
     @Environment(DeckStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
+    @Environment(AuthService.self) private var auth
 
     enum Phase: Equatable {
         case collecting
@@ -33,6 +34,8 @@ struct NewDeckView: View {
     @State private var diagramImages: [UIImage] = []
     @State private var title = ""
     @State private var drafts: [DraftCard] = []
+    /// What the AI wrote, kept to count how many cards were edited or removed before saving.
+    @State private var originalDrafts: [DraftCard] = []
     @State private var isSaving = false
     @State private var importMessage: String?
 
@@ -302,14 +305,26 @@ struct NewDeckView: View {
         }
     }
 
+    /// Maps a generation error to the fixed word that gets logged.
+    private static func failureReason(for error: Error) -> GenerationFailureReason {
+        if error is UsageLimiter.LimitReached { return .limitReached }
+        switch error as? GenerationError {
+        case .notEnoughText: return .notEnoughText
+        case .badResponse: return .badResponse
+        default: return .network
+        }
+    }
+
     private func generate() async {
         phase = .generating
         do {
             let deck = try await CardGenerator.generate(from: recognizedText, images: diagramImages)
             if title.isEmpty { title = deck.title }
             drafts = deck.cards
+            originalDrafts = deck.cards
             phase = .reviewing
         } catch {
+            AnalyticsService.generationFailed(Self.failureReason(for: error))
             phase = .failed(error.localizedDescription)
         }
     }
@@ -319,6 +334,12 @@ struct NewDeckView: View {
         defer { isSaving = false }
         do {
             try await store.createDeck(title: title, pageCount: pages.count, drafts: drafts)
+            let changes = AnalyticsRules.draftChanges(
+                original: originalDrafts.map { ($0.id, $0.front, $0.back) },
+                current: drafts.map { ($0.id, $0.front, $0.back) })
+            AnalyticsService.deckCreated(pageCount: pages.count, cardCount: drafts.count,
+                                         cardsEdited: changes.edited, cardsRemoved: changes.removed,
+                                         isGuest: auth.isAnonymous)
             dismiss()
         } catch {
             phase = .failed(error.localizedDescription)

@@ -21,7 +21,7 @@ Course techniques it also uses: SwiftUI navigation, sheets, forms, @Observable s
 
 - Swift and SwiftUI, minimum deployment target iOS 27.2
 - Observation framework (@Observable) with stores injected through `.environment`
-- Firebase iOS SDK through Swift Package Manager, with the FirebaseAuth, FirebaseFirestore, FirebaseAILogic and FirebaseAppCheck products
+- Firebase iOS SDK through Swift Package Manager, with the FirebaseAuth, FirebaseFirestore, FirebaseAILogic, FirebaseAppCheck and FirebaseAnalyticsCore products (Core, not FirebaseAnalytics, so the advertising ID framework is never linked)
 - Swift Testing for unit tests
 - No other third-party packages
 
@@ -45,6 +45,7 @@ SnapStudy/
   Services/AIClient.swift         The one shared Gemini connection (limited-use App Check tokens)
   Services/AppCheckSetup.swift    App Check: debug provider in debug builds, App Attest with DeviceCheck fallback in release
   Services/UsageLimiter.swift     Daily AI limits per user in users/{uid}/usage/{day} (rules pure, tested)
+  Services/AnalyticsService.swift Typed analytics events, once-a-day active_day, opt-out (rules pure, tested)
   Views/WelcomeView.swift         First screen: Try it now (guest) or I have an account
   Views/CreateAccountView.swift   Guest to account sheet, plus the home screen guest banner
   Services/DeckStore.swift        Firestore listeners, queries (due cards, stage counts), writes
@@ -114,6 +115,7 @@ SnapStudyTests/
   GuestFlowTests.swift
   AccountDeletionTests.swift
   UsageLimiterTests.swift
+  AnalyticsRulesTests.swift
 ```
 
 ## Data model

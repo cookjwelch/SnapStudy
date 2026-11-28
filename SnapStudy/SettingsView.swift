@@ -6,6 +6,7 @@ struct SettingsView: View {
     @Environment(AuthService.self) private var auth
     @State private var showCreateAccount = false
     @State private var showDeleteAccount = false
+    @AppStorage(AnalyticsService.enabledKey) private var shareUsageData = true
     @AppStorage(LabsKey.conceptMap) private var conceptMapEnabled = false
     @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
     @AppStorage(LabsKey.coldCallNaturalVoice) private var naturalVoiceEnabled = false
@@ -87,12 +88,15 @@ struct SettingsView: View {
                 }
                 .themedRow(.plain)
 
-                if let url = BetaConfig.privacyPolicyURL {
-                    Section {
+                Section {
+                    Toggle("Share anonymous usage data", isOn: $shareUsageData)
+                    if let url = BetaConfig.privacyPolicyURL {
                         Link("Privacy policy", destination: url)
                     }
-                    .themedRow(.plain)
+                } footer: {
+                    Text("Counts like decks made and reviews finished. Never your cards, deck names or email.")
                 }
+                .themedRow(.plain)
 
                 #if DEBUG
                 DemoDataSection()
@@ -110,6 +114,9 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $showDeleteAccount) {
                 DeleteAccountView()
+            }
+            .onChange(of: shareUsageData) {
+                AnalyticsService.apply(enabled: shareUsageData)
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

@@ -3,6 +3,7 @@ import SwiftUI
 /// Turns a guest into a full account. The decks stay, because the account is the same one.
 struct CreateAccountView: View {
     @Environment(AuthService.self) private var auth
+    @Environment(DeckStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
     @State private var email = ""
@@ -79,6 +80,7 @@ struct CreateAccountView: View {
         defer { isWorking = false }
         switch await auth.upgrade(email: email, password: password) {
         case .upgraded:
+            AnalyticsService.accountUpgraded(decksAtUpgrade: store.decks.count)
             dismiss()
         case .accountExists:
             showExistsDialog = true

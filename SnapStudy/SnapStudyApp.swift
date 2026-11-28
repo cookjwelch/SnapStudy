@@ -18,6 +18,7 @@ struct SnapStudyApp: App {
         AppCheckSetup.install()
 
         FirebaseApp.configure()
+        AnalyticsService.configure()
         _auth = State(initialValue: AuthService())
         _store = State(initialValue: DeckStore())
     }
@@ -97,7 +98,10 @@ struct RootView: View {
             store.drainPendingRatings()
         }
         .onChange(of: scenePhase) {
-            if scenePhase == .active { store.drainPendingRatings() }
+            if scenePhase == .active {
+                store.drainPendingRatings()
+                AnalyticsService.logActiveDayIfNeeded()
+            }
         }
         // Siri and Shortcuts set a route. It waits until the user is signed in
         // and the cards have loaded, then opens.
@@ -145,7 +149,7 @@ struct RootView: View {
             let title = deck?.title ?? "All Decks"
             let due = store.dueCards(in: deck)
             if !due.isEmpty {
-                routedSession = ReviewSession(title: title, cards: due)
+                routedSession = ReviewSession(title: title, cards: due, source: .siri)
             } else {
                 let all = deck.map { store.cards(in: $0) } ?? store.cards
                 guard !all.isEmpty else { return }

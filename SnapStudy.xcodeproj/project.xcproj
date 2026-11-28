@@ -176,6 +176,10 @@
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "package": "firebase-ios-sdk",
+          "product-name": "FirebaseAnalyticsCore",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "firebase-ios-sdk",
           "product-name": "FirebaseAppCheck",
           "build-phase": { "build-phase": "frameworks" },
         }, {
