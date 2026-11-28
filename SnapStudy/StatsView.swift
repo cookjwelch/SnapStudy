@@ -90,7 +90,7 @@ struct StageChart: View {
             .accessibilityValue(item.count == 1 ? "1 card" : "\(item.count) cards")
             .annotation(position: countPosition) {
                 Text("\(item.count)")
-                    .font(.caption.bold())
+                    .font(theme.text(.caption, weight: .bold))
                     .foregroundStyle(theme.textSecondary)
             }
     }
@@ -108,7 +108,7 @@ struct ReviewsChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(total == 1 ? "1 review this week" : "\(total) reviews this week")
-                .font(theme.display(18, relativeTo: .headline, classic: .headline))
+                .font(theme.display(18, relativeTo: .headline, classic: .app(.headline)))
                 .foregroundStyle(theme.textPrimary)
 
             if total == 0 {

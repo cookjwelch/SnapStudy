@@ -34,7 +34,7 @@ struct CreateAccountView: View {
 
                 if let message = auth.errorMessage {
                     Text(message)
-                        .font(.footnote)
+                        .font(theme.text(.footnote))
                         .foregroundStyle(theme.error)
                         .multilineTextAlignment(.center)
                 }
@@ -107,16 +107,16 @@ struct GuestBanner: View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Save your decks. Create a free account so you don't lose them.")
-                    .font(.subheadline)
+                    .font(theme.text(.subheadline))
                     .foregroundStyle(theme.textPrimary)
                 Button("Create account", action: onCreate)
-                    .font(.subheadline.bold())
+                    .font(theme.text(.subheadline, weight: .bold))
                     .buttonStyle(.borderless)
             }
             Spacer(minLength: 0)
             Button(action: onDismiss) {
                 Image(systemName: "xmark")
-                    .font(.footnote.bold())
+                    .font(theme.text(.footnote, weight: .bold))
                     .foregroundStyle(theme.textMuted)
                     .frame(width: 44, height: 44)
             }

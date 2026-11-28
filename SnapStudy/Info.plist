@@ -6,6 +6,10 @@
 	<false/>
 	<key>UIAppFonts</key>
 	<array>
+		<string>AtkinsonHyperlegible-Regular.ttf</string>
+		<string>AtkinsonHyperlegible-Bold.ttf</string>
+		<string>AtkinsonHyperlegible-Italic.ttf</string>
+		<string>AtkinsonHyperlegible-BoldItalic.ttf</string>
 		<string>PlayfairDisplay-SemiBold.ttf</string>
 		<string>PlayfairDisplay-Bold.ttf</string>
 		<string>PlayfairDisplay-Italic.ttf</string>

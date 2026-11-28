@@ -85,9 +85,9 @@ struct ConceptMapView: View {
                 ProgressView()
                     .controlSize(.large)
                 Text(message)
-                    .font(.headline)
+                    .font(theme.text(.headline))
                 Text("This can take up to a minute.")
-                    .font(.footnote)
+                    .font(theme.text(.footnote))
                     .foregroundStyle(.secondary)
             }
         case .failed(let message):
@@ -153,10 +153,10 @@ struct ConceptMapView: View {
                 .foregroundStyle(theme.accent)
                 .accessibilityHidden(true)
             Text("You've added new cards since this map was built.")
-                .font(.footnote)
+                .font(theme.text(.footnote))
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button("Rebuild") { Task { await build() } }
-                .font(.footnote.bold())
+                .font(theme.text(.footnote, weight: .bold))
         }
         .padding(.horizontal)
         .padding(.vertical, 10)

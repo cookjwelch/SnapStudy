@@ -3,6 +3,7 @@ import SwiftUI
 /// App settings. For now it holds the Labs section with the experimental features.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.theme) private var theme
     @Environment(AuthService.self) private var auth
     @State private var showCreateAccount = false
     @State private var showDeleteAccount = false
@@ -33,7 +34,7 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Concept Map")
                             Text("See how ideas connect across your decks.")
-                                .font(.footnote)
+                                .font(theme.text(.footnote))
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -49,7 +50,7 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Cold Call")
                             Text("A professor quizzes you out loud and grades your answer.")
-                                .font(.footnote)
+                                .font(theme.text(.footnote))
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -58,7 +59,7 @@ struct SettingsView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Natural voice (experimental)")
                                 Text("The professor speaks with a natural Gemini voice. Needs Wi-Fi, and falls back to the iPhone voice.")
-                                    .font(.footnote)
+                                    .font(theme.text(.footnote))
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -77,7 +78,7 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Siri and Widgets")
                             Text("Start studying with Siri, Shortcuts and Spotlight, and answer cards from the home screen.")
-                                .font(.footnote)
+                                .font(theme.text(.footnote))
                                 .foregroundStyle(.secondary)
                         }
                     }

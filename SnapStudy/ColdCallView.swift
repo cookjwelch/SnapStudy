@@ -66,7 +66,7 @@ struct ColdCallSetupView: View {
                                               speech: naturalVoice ? NaturalSpeechIO() : SystemSpeechIO(),
                                               preparedQuestions: preparedQuestions)
                 } label: {
-                    Text("Start cold call").font(.headline).frame(maxWidth: .infinity)
+                    Text("Start cold call").font(theme.text(.headline)).frame(maxWidth: .infinity)
                 }
                 .themedPrimaryButton()
                 .controlSize(.large)
@@ -147,13 +147,13 @@ private struct ColdCallTurnView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         Text(session.prompt)
-                            .font(theme.display(24, relativeTo: .title2, classic: .title2.weight(.semibold)))
+                            .font(theme.display(24, relativeTo: .title2, classic: .app(.title2, weight: .semibold)))
                             .foregroundStyle(theme.textPrimary)
                             .accessibilityAddTraits(.isHeader)
                         ColdCallTurnStatus(session: session)
                         if let notice = session.notice {
                             Label(notice, systemImage: "info.circle")
-                                .font(.footnote)
+                                .font(theme.text(.footnote))
                                 .foregroundStyle(theme.dueText)
                         }
                     }
@@ -176,7 +176,7 @@ private struct ColdCallTurnStatus: View {
         case .listening:
             LevelMeter(level: session.speech.level)
             Text(session.speech.liveTranscript.isEmpty ? "Listening..." : session.speech.liveTranscript)
-                .font(.title3)
+                .font(theme.text(.title3))
                 .foregroundStyle(session.speech.liveTranscript.isEmpty ? theme.textMuted : theme.textPrimary)
         case .grading:
             ProgressView("Thinking...")
@@ -185,13 +185,13 @@ private struct ColdCallTurnStatus: View {
                 VerdictChip(verdict: grade.verdict)
             }
             Text(session.feedback)
-                .font(.title3)
+                .font(theme.text(.title3))
             if let note = session.scheduleNote {
                 ScheduleBadge(note: note)
             }
         case .manualRating:
             Text("Couldn't grade that one. How did you do?")
-                .font(.title3)
+                .font(theme.text(.title3))
             if let card = session.turns.last?.card {
                 Text("Answer: \(card.back)")
                     .foregroundStyle(theme.textMuted)
@@ -221,7 +221,7 @@ private struct ColdCallTurnControls: View {
                                  start: {}, finish: { session.finishAnswer() })
                 }
                 Button("Type instead") { session.typeInstead() }
-                    .font(.footnote)
+                    .font(theme.text(.footnote))
             case .typing:
                 TextField("Type your answer", text: $typed, axis: .vertical)
                     .themedField()
@@ -230,7 +230,7 @@ private struct ColdCallTurnControls: View {
                     session.submitTyped(typed)
                     typed = ""
                 } label: {
-                    Text("Submit").font(.headline).frame(maxWidth: .infinity)
+                    Text("Submit").font(theme.text(.headline)).frame(maxWidth: .infinity)
                 }
                 .themedPrimaryButton()
                 .controlSize(.large)
@@ -248,7 +248,7 @@ private struct ColdCallTurnControls: View {
                 } label: {
                     // The last card leads to the summary instead of another question.
                     Text(session.currentIndex + 1 >= session.queue.count ? "See results" : "Next question")
-                        .font(.headline).frame(maxWidth: .infinity)
+                        .font(theme.text(.headline)).frame(maxWidth: .infinity)
                 }
                 .themedPrimaryButton()
                 .controlSize(.large)
@@ -304,10 +304,10 @@ private struct ScheduleBadge: View {
         let color: Color = theme.isClassic ? (note.isCorrect ? .green : .red) : pair.foreground
         HStack(spacing: 12) {
             Image(systemName: note.isCorrect ? "checkmark.circle.fill" : "arrow.counterclockwise.circle.fill")
-                .font(.largeTitle)
+                .font(theme.text(.largeTitle))
                 .accessibilityHidden(true)
             Text(note.text)
-                .font(.title3.bold())
+                .font(theme.text(.title3, weight: .bold))
         }
         .foregroundStyle(color)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -326,7 +326,7 @@ struct VerdictChip: View {
 
     var body: some View {
         Text(verdict.rawValue.capitalized)
-            .font(.subheadline.weight(.semibold))
+            .font(theme.text(.subheadline, weight: .semibold))
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
             .background(theme.isClassic ? color.opacity(0.2) : pair.background, in: .capsule)
@@ -361,10 +361,10 @@ struct ColdCallSummaryView: View {
             Section {
                 if session.finishedTurns.isEmpty {
                     Text("No questions answered.")
-                        .font(.title2.weight(.bold))
+                        .font(theme.text(.title2, weight: .bold))
                 } else {
                     Text("\(session.correctCount) of \(session.finishedTurns.count) correct")
-                        .font(theme.display(24, relativeTo: .title2, weight: .bold, classic: .title2.weight(.bold)))
+                        .font(theme.display(24, relativeTo: .title2, weight: .bold, classic: .app(.title2, weight: .bold)))
                 }
                 if !session.updatesSchedule {
                     Text("Practice only. Your schedule didn't change.")
@@ -407,12 +407,12 @@ private struct ColdCallSummaryRow: View {
                     VerdictChip(verdict: verdict)
                 }
                 if let rating = turn.rating {
-                    Text(rating.label).font(.subheadline.weight(.semibold))
+                    Text(rating.label).font(theme.text(.subheadline, weight: .semibold))
                 }
                 Spacer()
                 if updatesSchedule, let due = turn.nextDue {
                     Text("Next: \(due, format: .dateTime.month().day())")
-                        .font(.subheadline)
+                        .font(theme.text(.subheadline))
                         .foregroundStyle(.secondary)
                 }
             }

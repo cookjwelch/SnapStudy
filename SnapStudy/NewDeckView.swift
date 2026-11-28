@@ -122,7 +122,7 @@ struct NewDeckView: View {
                                         pages.removeAll { $0.id == page.id }
                                     } label: {
                                         Image(systemName: "xmark.circle.fill")
-                                            .font(.title3)
+                                            .font(theme.text(.title3))
                                             .symbolRenderingMode(.palette)
                                             .foregroundStyle(.white, .black.opacity(0.6))
                                     }
@@ -139,7 +139,7 @@ struct NewDeckView: View {
 
             if let importMessage {
                 Text(importMessage)
-                    .font(.footnote)
+                    .font(theme.text(.footnote))
                     .foregroundStyle(theme.error)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal)
@@ -377,7 +377,7 @@ struct WorkingView: View {
                 .font(theme.display(20, relativeTo: .headline, weight: .italic))
                 .foregroundStyle(theme.textPrimary)
             Text("This usually takes about 10 seconds.")
-                .font(.footnote)
+                .font(theme.text(.footnote))
                 .foregroundStyle(theme.textMuted)
         }
         .frame(maxHeight: .infinity)

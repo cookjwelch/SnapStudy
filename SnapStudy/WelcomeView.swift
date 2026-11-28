@@ -17,7 +17,7 @@ struct WelcomeView: View {
                     .foregroundStyle(.tint)
                     .accessibilityHidden(true)
                 Text("SnapStudy")
-                    .font(theme.display(40, relativeTo: .largeTitle, weight: .bold, classic: .largeTitle.bold()))
+                    .font(theme.display(40, relativeTo: .largeTitle, weight: .bold, classic: .app(.largeTitle, weight: .bold)))
                     .foregroundStyle(theme.textPrimary)
                 Text("Scan your notes. Study what matters.")
                     .foregroundStyle(theme.textSecondary)
@@ -26,7 +26,7 @@ struct WelcomeView: View {
 
             if let message = auth.errorMessage {
                 Text(message)
-                    .font(.footnote)
+                    .font(theme.text(.footnote))
                     .foregroundStyle(theme.error)
                     .multilineTextAlignment(.center)
             }
@@ -56,13 +56,13 @@ struct WelcomeView: View {
             }
 
             Text("No sign-up needed. You can create an account later and keep everything.")
-                .font(.footnote)
+                .font(theme.text(.footnote))
                 .foregroundStyle(theme.textMuted)
                 .multilineTextAlignment(.center)
 
             if let url = BetaConfig.privacyPolicyURL {
                 Link("Privacy policy", destination: url)
-                    .font(.footnote)
+                    .font(theme.text(.footnote))
             }
 
             Spacer()

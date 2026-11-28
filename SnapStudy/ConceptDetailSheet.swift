@@ -43,7 +43,7 @@ struct ConceptDetailSheet: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(card.front)
                             Text(card.isDue ? "Due now" : "Due \(card.dueDate.formatted(.relative(presentation: .named)))")
-                                .font(.caption)
+                                .font(theme.text(.caption))
                                 .foregroundStyle(card.isDue ? theme.dueText : theme.textMuted)
                         }
                         .accessibilityElement(children: .combine)
@@ -80,7 +80,7 @@ struct ConceptDetailSheet: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(concept.summary)
                 Text(concept.deckIds.compactMap { deckTitles[$0] }.joined(separator: ", "))
-                    .font(.caption)
+                    .font(theme.text(.caption))
                     .foregroundStyle(.secondary)
             }
         }
@@ -124,7 +124,7 @@ struct ConceptDetailSheet: View {
 
             if own.isPractice {
                 Text("Nothing here is due yet, so this is practice: your schedule won't change.")
-                    .font(.footnote)
+                    .font(theme.text(.footnote))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -152,13 +152,13 @@ struct ConceptDetailSheet: View {
                         .foregroundStyle(.primary)
                     // The arrow shows the link's direction: "→ drives" means this concept drives it.
                     Text(neighbor.outgoing ? "→ \(neighbor.label)" : "← \(neighbor.label)")
-                        .font(.caption)
+                        .font(theme.text(.caption))
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
                 if crossCourse {
                     Text("Other course")
-                        .font(.caption2.bold())
+                        .font(theme.text(.caption2, weight: .bold))
                         .foregroundStyle(Color.accentColor)
                 }
             }
@@ -195,7 +195,7 @@ struct MasteryRing: View {
                 .stroke(level.color(theme), style: StrokeStyle(lineWidth: 6, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Text(mastery.map { "\(Int(($0 * 100).rounded()))%" } ?? "New")
-                .font(.caption.bold())
+                .font(theme.text(.caption, weight: .bold))
         }
         .frame(width: size, height: size)
         .accessibilityElement(children: .ignore)

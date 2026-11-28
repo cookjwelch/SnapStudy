@@ -33,7 +33,7 @@ struct ListenButton: View {
     var body: some View {
         if holdToTalk {
             Label(isListening ? "Listening... let go when done" : "Hold to talk", systemImage: "mic.fill")
-                .font(.headline)
+                .font(theme.text(.headline))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding()
@@ -74,7 +74,7 @@ struct ListenButton: View {
     private var micLabel: some View {
         Label(isListening ? "I'm done" : "Answer out loud",
               systemImage: isListening ? "checkmark" : "mic.fill")
-            .font(.headline)
+            .font(theme.text(.headline))
             .frame(maxWidth: .infinity)
     }
 }

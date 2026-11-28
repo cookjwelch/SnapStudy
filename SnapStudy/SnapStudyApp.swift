@@ -123,6 +123,9 @@ struct RootView: View {
         // The Appearance choice. Set last so every screen, sheet and cover gets it.
         // "Heights: always light" also keeps the system parts (lists, sheets) light.
         .environment(\.theme, Theme.resolve(appearance, colorScheme: colorScheme))
+        // Atkinson Hyperlegible for everything that doesn't pick its own font, in the
+        // default (Classic) look only. Heights keeps its own fonts.
+        .font(appearance == .classic ? Font.app(.body) : nil)
         // Heights tints links, toggles and icons maroon (gold at night). Classic keeps the accent color.
         .tint(appearance == .classic ? nil : Theme.resolve(appearance, colorScheme: colorScheme).textAccent)
         .preferredColorScheme(appearance == .heightsAlwaysLight ? .light : nil)

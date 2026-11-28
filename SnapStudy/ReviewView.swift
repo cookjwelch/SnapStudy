@@ -96,7 +96,7 @@ struct ReviewView: View {
 
                 if session.isPractice {
                     Label("Practice: your schedule won't change", systemImage: "info.circle")
-                        .font(.footnote)
+                        .font(theme.text(.footnote))
                         .foregroundStyle(.secondary)
                 }
 
@@ -173,7 +173,7 @@ struct ReviewView: View {
             if let card = queue.first {
                 if session.isPractice {
                     Label("Practice: your schedule won't change", systemImage: "info.circle")
-                        .font(.footnote)
+                        .font(theme.text(.footnote))
                         .foregroundStyle(theme.textMuted)
                 }
 
@@ -253,10 +253,9 @@ struct ReviewView: View {
             VStack(spacing: 2) {
                 // Heights uses 15 pt bold over 12 pt, as in the mockup.
                 Text(rating.label)
-                    .font(theme.isClassic ? nil : .subheadline)
-                    .bold()
+                    .font(theme.text(theme.isClassic ? .body : .subheadline, weight: .bold))
                 Text(interval)
-                    .font(theme.isClassic ? .caption2 : .caption)
+                    .font(theme.text(theme.isClassic ? .caption2 : .caption))
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
@@ -328,7 +327,7 @@ struct ReviewView: View {
             editingCard = card
         } label: {
             Image(systemName: "pencil")
-                .font(.body)
+                .font(theme.text(.body))
                 .foregroundStyle(theme.isClassic ? AnyShapeStyle(.secondary) : AnyShapeStyle(theme.textMuted))
                 .frame(width: 44, height: 44)
         }
@@ -344,7 +343,7 @@ struct ReviewView: View {
                 flaggingCard = card
             } label: {
                 Image(systemName: "flag")
-                    .font(.body)
+                    .font(theme.text(.body))
                     .foregroundStyle(theme.isClassic ? AnyShapeStyle(.secondary) : AnyShapeStyle(theme.textMuted))
                     .frame(width: 44, height: 44)
             }
@@ -427,13 +426,14 @@ struct FlashcardView: View {
     private func face(label: String, text: String) -> some View {
         VStack(spacing: 16) {
             Text(label)
-                .font(.caption.weight(.semibold))
+                .font(theme.text(.caption, weight: .semibold))
                 .foregroundStyle(.secondary)
             Text(text)
-                .font(.title3)
+                .font(theme.text(.title3))
                 .multilineTextAlignment(.center)
         }
-        .padding(28)
+        // Less padding at the largest text sizes, so long words aren't broken across lines.
+        .padding(dynamicTypeSize.isAccessibilitySize ? 16 : 28)
         .frame(maxWidth: .infinity, minHeight: 300)
         .background(
             RoundedRectangle(cornerRadius: 24)

@@ -28,7 +28,7 @@ struct HeightsReviewHeader: View {
             HStack {
                 Button(action: onClose) {
                     Image(systemName: "xmark")
-                        .font(.body.weight(.semibold))
+                        .font(theme.text(.body, weight: .semibold))
                         .frame(width: 44, height: 44)
                         .background(theme.textOnHeader.opacity(0.14), in: Circle())
                 }
@@ -36,7 +36,7 @@ struct HeightsReviewHeader: View {
                 Spacer()
                 if let position {
                     Text("\(position.current) / \(position.total)")
-                        .font(.subheadline.weight(.semibold))
+                        .font(theme.text(.subheadline, weight: .semibold))
                         .monospacedDigit()
                         .accessibilityLabel("Card \(position.current) of \(position.total)")
                 }

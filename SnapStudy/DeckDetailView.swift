@@ -59,6 +59,8 @@ struct DeckDetailView: View {
                     session = ReviewSession(title: "Practice: \(deck.title)", cards: cards.shuffled(), isPractice: true)
                 } label: {
                     Text("Practice All Cards")
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity)
                 }
                 .themedSecondaryButton()
@@ -95,11 +97,11 @@ struct DeckDetailView: View {
                         Text(card.back).foregroundStyle(theme.textSecondary)
                         HStack(spacing: 6) {
                             Text(dueText(for: card))
-                                .font(.caption)
+                                .font(theme.text(.caption))
                                 .foregroundStyle(card.isDue ? theme.dueText : theme.textMuted)
                             if card.flaggedAt != nil {
                                 Image(systemName: "flag.fill")
-                                    .font(.caption)
+                                    .font(theme.text(.caption))
                                     .foregroundStyle(theme.textMuted)
                                     .accessibilityLabel("Flagged")
                             }
@@ -209,11 +211,11 @@ struct StatTile: View {
     var body: some View {
         VStack(spacing: 4) {
             Text("\(value)")
-                .font(theme.display(26, relativeTo: .title2, weight: .bold, classic: .title2.bold()))
+                .font(theme.display(26, relativeTo: .title2, weight: .bold, classic: .app(.title2, weight: .bold)))
                 .foregroundStyle(theme.textPrimary)
                 .contentTransition(.numericText())
             Text(title)
-                .font(.caption)
+                .font(theme.text(.caption))
                 .foregroundStyle(theme.textMuted)
         }
         .frame(maxWidth: .infinity)

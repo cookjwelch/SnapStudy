@@ -296,7 +296,7 @@ struct ConceptMapCanvas: View {
         for label in labels {
             let resolved = canvas.resolve(
                 Text(Self.shortName(nodes[label.index].name))
-                    .font(.caption2)
+                    .font(theme.text(.caption2))
                     .foregroundStyle(theme.isClassic ? Color.primary.opacity(0.8) : theme.textPrimary)
             )
             let textSize = resolved.measure(in: CGSize(width: 200, height: 40))

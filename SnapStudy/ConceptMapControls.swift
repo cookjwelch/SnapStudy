@@ -32,7 +32,7 @@ struct ConceptMapFilterBar: View {
     private func chip(_ title: String, isOn: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.subheadline)
+                .font(theme.text(.subheadline))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .background(isOn ? theme.accent.opacity(0.25) : Color.gray.opacity(0.12), in: Capsule())
@@ -73,7 +73,7 @@ struct ConceptMapLegend: View {
             }
         }
         .buttonStyle(.plain)
-        .font(.caption2)
+        .font(theme.text(.caption2))
         .foregroundStyle(.secondary)
         .padding(8)
         .background(theme.isClassic ? AnyShapeStyle(.regularMaterial) : AnyShapeStyle(theme.surface),
@@ -125,12 +125,12 @@ struct ConceptListView: View {
                         Text(row.node.name)
                             .foregroundStyle(.primary)
                         Text(row.node.deckIds.compactMap { deckTitles[$0] }.joined(separator: ", "))
-                            .font(.caption)
+                            .font(theme.text(.caption))
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
                     Text(row.mastery.map { "\(Int(($0 * 100).rounded()))%" } ?? "New")
-                        .font(.subheadline.monospacedDigit())
+                        .font(theme.text(.subheadline).monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
             }

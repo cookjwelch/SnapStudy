@@ -63,7 +63,7 @@ struct ThemedSectionLabel: View {
     var body: some View {
         if theme.isClassic {
             Text(text)
-                .font(.caption.weight(.semibold))
+                .font(theme.text(.caption, weight: .semibold))
                 .foregroundStyle(.secondary)
         } else {
             // 12 pt bold with about 0.14 em of letter spacing.
@@ -159,6 +159,7 @@ private struct RatingButtonModifier: ViewModifier {
         if theme.isClassic {
             content
                 .buttonStyle(.bordered)
+                .font(.app(.body))
                 .tint(colors.background)
         } else {
             content.buttonStyle(RatingButtonStyle(colors: colors, radius: theme.buttonRadius))
@@ -171,7 +172,7 @@ private struct PrimaryButtonModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         if theme.isClassic {
-            content.buttonStyle(.borderedProminent)
+            content.buttonStyle(.borderedProminent).font(.app(.body))
         } else {
             content.buttonStyle(ThemedPrimaryButtonStyle(theme: theme))
         }
@@ -183,7 +184,7 @@ private struct SecondaryButtonModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         if theme.isClassic {
-            content.buttonStyle(.bordered)
+            content.buttonStyle(.bordered).font(.app(.body))
         } else {
             content.buttonStyle(ThemedSecondaryButtonStyle(theme: theme))
         }
@@ -212,7 +213,8 @@ private struct ListBackgroundModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         if theme.isClassic {
-            content
+            // Lists and forms set their own text fonts, so Atkinson is set here too.
+            content.font(.app(.body))
         } else {
             content
                 .scrollContentBackground(.hidden)

@@ -33,6 +33,30 @@
         "SnapStudyWidgetExtension/resources",
       ],
     }, {
+      "path": "AtkinsonHyperlegible-Regular.ttf",
+      "target-membership": [
+        "SnapStudy/resources",
+        "SnapStudyWidgetExtension/resources",
+      ],
+    }, {
+      "path": "AtkinsonHyperlegible-Bold.ttf",
+      "target-membership": [
+        "SnapStudy/resources",
+        "SnapStudyWidgetExtension/resources",
+      ],
+    }, {
+      "path": "AtkinsonHyperlegible-Italic.ttf",
+      "target-membership": [
+        "SnapStudy/resources",
+        "SnapStudyWidgetExtension/resources",
+      ],
+    }, {
+      "path": "AtkinsonHyperlegible-BoldItalic.ttf",
+      "target-membership": [
+        "SnapStudy/resources",
+        "SnapStudyWidgetExtension/resources",
+      ],
+    }, {
       "path": "PlayfairDisplay-Bold.ttf",
       "target-membership": [
         "SnapStudy/resources",
@@ -110,6 +134,7 @@
           "target": "SnapStudyWidgetExtension",
           "inclusions": [
             "HeightsPalette.swift",
+            "AppFont.swift",
             "StudySnapshot.swift",
             "ThemeChoice.swift",
             "WidgetIntents.swift",

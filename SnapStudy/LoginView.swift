@@ -22,7 +22,7 @@ struct LoginView: View {
                     .font(.system(size: 56))
                     .foregroundStyle(.tint)
                 Text("SnapStudy")
-                    .font(theme.display(40, relativeTo: .largeTitle, weight: .bold, classic: .largeTitle.bold()))
+                    .font(theme.display(40, relativeTo: .largeTitle, weight: .bold, classic: .app(.largeTitle, weight: .bold)))
                     .foregroundStyle(theme.textPrimary)
                 Text("Scan your notes. Study what matters.")
                     .foregroundStyle(theme.textSecondary)
@@ -42,7 +42,7 @@ struct LoginView: View {
 
             if let message = auth.errorMessage {
                 Text(message)
-                    .font(.footnote)
+                    .font(theme.text(.footnote))
                     .foregroundStyle(theme.error)
                     .multilineTextAlignment(.center)
             }

@@ -210,7 +210,7 @@ struct DueBanner: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(count)")
                         // A text style (not a fixed size) so it grows with Dynamic Type.
-                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                        .font(.app(.largeTitle, weight: .bold))
                     Text(count == 1 ? "card due today" : "cards due today")
                         .foregroundStyle(.secondary)
                 }
@@ -248,13 +248,13 @@ struct DeckRow: View {
                     .font(theme.display(19, relativeTo: .headline))
                     .foregroundStyle(theme.textPrimary)
                 Text("\(total) cards")
-                    .font(.subheadline)
+                    .font(theme.text(.subheadline))
                     .foregroundStyle(theme.textMuted)
             }
             Spacer()
             if due > 0 {
                 Text("\(due) due")
-                    .font(.caption.bold())
+                    .font(theme.text(.caption, weight: .bold))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
                     .background(theme.highlight.background, in: Capsule())
@@ -312,7 +312,7 @@ struct HeightsDueBand: View {
         Group {
             if count == 0 {
                 Label("All caught up for today", systemImage: "checkmark.circle.fill")
-                    .font(.headline)
+                    .font(theme.text(.headline))
                     .foregroundStyle(theme.accentOnPrimary)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("All caught up for today")

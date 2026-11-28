@@ -105,6 +105,13 @@ struct WidgetLook {
 
     var font: Font.Design { isHeights ? .serif : .rounded }
 
+    /// Atkinson Hyperlegible in Classic. Heights keeps the system font.
+    func text(_ style: Font.TextStyle, weight: Font.Weight? = nil) -> Font {
+        if !isHeights { return .app(style, weight: weight ?? .regular) }
+        let base = Font.system(style)
+        return weight.map { base.weight($0) } ?? base
+    }
+
     /// Playfair Display in Heights (the files are bundled in the widget too), Apple's serif if missing.
     func display(_ size: CGFloat, relativeTo style: Font.TextStyle, bold: Bool) -> Font {
         let name = bold ? "PlayfairDisplay-Bold" : "PlayfairDisplay-SemiBold"
@@ -195,14 +202,14 @@ struct DueCountView: View {
                 Spacer(minLength: 0)
                 Text("\(snapshot.dueCount)")
                     .font(look.isHeights ? look.display(44, relativeTo: .largeTitle, bold: true)
-                                         : .system(.largeTitle, design: look.font).bold())
+                                         : look.text(.largeTitle, weight: .bold))
                     .foregroundStyle(look.isHeights ? look.number : look.text)
                 Text(snapshot.dueCount == 1 ? "card due" : "cards due")
-                    .font(.headline)
+                    .font(look.text(.headline))
                     .foregroundStyle(look.text)
                 if let deck = entry.busiestDeck {
                     Text("\(deck.dueCount) in \(deck.title)")
-                        .font(.caption)
+                        .font(look.text(.caption))
                         .foregroundStyle(look.secondary)
                         .lineLimit(2)
                 }
@@ -226,7 +233,7 @@ struct CardWidgetView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(isRevealed ? "Answer" : "Question")
-                .font(.caption.bold())
+                .font(look.text(.caption, weight: .bold))
                 .foregroundStyle(look.accent)
             // Answers run longer than questions, so they get a slightly smaller font.
             // No custom transition: widgets redraw as still snapshots, and WidgetKit's
@@ -234,7 +241,7 @@ struct CardWidgetView: View {
             Text(isRevealed ? card.back : card.front)
                 .font(look.isHeights && !isRevealed
                       ? look.display(isLarge ? 22 : 17, relativeTo: isLarge ? .title3 : .headline, bold: false)
-                      : (isLarge ? .title3 : (isRevealed ? .subheadline : .headline)))
+                      : (isLarge ? look.text(.title3) : (isRevealed ? look.text(.subheadline) : look.text(.headline))))
                 .foregroundStyle(look.text)
                 .lineLimit(isLarge ? 8 : 3)
                 .minimumScaleFactor(0.8)
@@ -257,7 +264,7 @@ struct CardWidgetView: View {
                 Text("due · \(card.deckTitle)")
                     .lineLimit(1)
             }
-            .font(.caption2)
+            .font(look.text(.caption2))
             .foregroundStyle(look.secondary)
         }
     }
@@ -285,7 +292,7 @@ private struct HeightsFill: ViewModifier {
     func body(content: Content) -> some View {
         if let palette = look.palette {
             content
-                .font(.subheadline.bold())
+                .font(look.text(.subheadline, weight: .bold))
                 .padding(.vertical, 8)
                 .foregroundStyle(Color(hex: foreground ?? palette.textOnHeader))
                 .background(Color(hex: fill ?? palette.primary), in: .rect(cornerRadius: 12))
@@ -323,7 +330,7 @@ struct RatingButtons: View {
             ForEach(choices, id: \.rating) { choice in
                 Button(intent: RateWidgetCardIntent(cardId: cardId, rating: choice.rating)) {
                     Text(choice.title)
-                        .font(.subheadline.bold())
+                        .font(look.text(.subheadline, weight: .bold))
                         .frame(maxWidth: .infinity)
                         .modifier(HeightsFill(look: look,
                                               fill: look.palette.map { pair(choice.rating, $0).background },
@@ -382,10 +389,10 @@ struct WidgetMessage: View {
     var body: some View {
         VStack(spacing: 8) {
             Image(systemName: systemImage)
-                .font(.title)
+                .font(look.text(.title))
                 .foregroundStyle(look.accent)
             Text(text)
-                .font(.headline)
+                .font(look.text(.headline))
                 .foregroundStyle(look.text)
                 .multilineTextAlignment(.center)
         }

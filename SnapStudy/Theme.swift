@@ -75,7 +75,7 @@ struct Theme: Equatable {
                  classic: Font? = nil) -> Font {
         switch fontFamily {
         case .system:
-            return classic ?? .system(style)
+            return classic ?? .app(style)
         case .playfair:
             if ThemeFontFamily.isPlayfairInstalled {
                 return .custom(weight.playfairName, size: size, relativeTo: style)
@@ -90,7 +90,15 @@ struct Theme: Equatable {
 
     /// Everything that isn't display text: answers, buttons, labels and lists.
     func body(_ style: Font.TextStyle) -> Font {
-        .system(style)
+        text(style)
+    }
+
+    /// The text font for a style. Classic uses Atkinson Hyperlegible. Heights keeps the
+    /// system font for body text, with Playfair for display text.
+    func text(_ style: Font.TextStyle, weight: Font.Weight? = nil) -> Font {
+        if isClassic { return .app(style, weight: weight ?? .regular) }
+        let base = Font.system(style)
+        return weight.map { base.weight($0) } ?? base
     }
 }
 
