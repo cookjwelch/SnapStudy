@@ -93,9 +93,12 @@ struct ReviewView: View {
         VStack(spacing: 24) {
             if let card = queue.first {
                 ProgressView(value: Double(reviewedCount), total: Double(reviewedCount + queue.count))
+                    .accessibilityLabel("Progress")
+                    .accessibilityValue("\(reviewedCount) of \(reviewedCount + queue.count) reviewed")
 
                 if session.isPractice {
                     Label("Practice: your schedule won't change", systemImage: "info.circle")
+                        .accessibilityElement(children: .combine)
                         .font(theme.text(.footnote))
                         .foregroundStyle(.secondary)
                 }
@@ -173,6 +176,7 @@ struct ReviewView: View {
             if let card = queue.first {
                 if session.isPractice {
                     Label("Practice: your schedule won't change", systemImage: "info.circle")
+                        .accessibilityElement(children: .combine)
                         .font(theme.text(.footnote))
                         .foregroundStyle(theme.textMuted)
                 }

@@ -123,6 +123,7 @@ struct DeckListView: View {
                         }
                     } label: {
                         Label("Account", systemImage: "person.crop.circle")
+                            .accessibilityHint("Settings, reminders and sign out")
                     }
                 }
             }
@@ -247,7 +248,7 @@ struct DeckRow: View {
                 Text(deck.title)
                     .font(theme.display(19, relativeTo: .headline))
                     .foregroundStyle(theme.textPrimary)
-                Text("\(total) cards")
+                Text(total == 1 ? "1 card" : "\(total) cards")
                     .font(theme.text(.subheadline))
                     .foregroundStyle(theme.textMuted)
             }

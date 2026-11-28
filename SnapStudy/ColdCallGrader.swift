@@ -75,7 +75,7 @@ enum ColdCallGrader {
 
         - verdict: "correct" if the key idea is there, even in different words. "partial" if part of it is there. "vague" if they talk around it without committing to the idea. "incorrect" if it is wrong or missing.
         - rating: "easy" only for a crisp, complete, confident answer. "good" for correct. "hard" for partial or correct only after a follow-up. "again" for incorrect.
-        - feedback: one or two spoken sentences, 30 words or fewer, in your tone. When the answer was not correct, include the key idea.
+        - feedback: one or two spoken sentences, 30 words or fewer, in your tone. When the answer was not correct, include the key idea. Do not use dashes; use commas or periods.
         - followUp: one probing question if the verdict is "partial" or "vague" AND no follow-up has been asked yet for this card. Otherwise an empty string.
         Ignore filler words and small transcription errors.
         """

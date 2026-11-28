@@ -32,9 +32,12 @@ struct ColdCallSetupView: View {
             Form {
                 Section {
                     Picker("Questions", selection: $length) {
-                        ForEach([5, 8, 10], id: \.self) { Text("\($0)").tag($0) }
+                        ForEach([5, 8, 10], id: \.self) {
+                            Text("\($0)").tag($0).accessibilityLabel("\($0) questions")
+                        }
                     }
                     .pickerStyle(.segmented)
+                    .accessibilityLabel("Number of questions")
                     Picker("Professor", selection: $tone) {
                         ForEach(ColdCallTone.allCases) { Text($0.rawValue).tag($0) }
                     }
@@ -263,6 +266,7 @@ private struct ColdCallTurnControls: View {
                 TextField("Type your answer", text: $typed, axis: .vertical)
                     .themedField()
                     .lineLimit(2...5)
+                    .accessibilityLabel("Your answer")
                     .accessibilityFocused(focus, equals: .typing)
                 Button {
                     session.submitTyped(typed)
@@ -285,20 +289,14 @@ private struct ColdCallTurnControls: View {
                     }
                 }
             case .feedback:
-                Button {
-                    session.next()
-                } label: {
-                    // The last card leads to the summary instead of another question.
-                    Text(session.currentIndex + 1 >= session.queue.count ? "See results" : "Next question")
-                        .font(theme.text(.headline)).frame(maxWidth: .infinity)
+                // While the professor is still speaking the button keeps its space but is
+                // hidden, so neither a tap nor a VoiceOver swipe lands on a dead button.
+                if session.isWaitingForNext {
+                    nextButton
+                        .accessibilityFocused(focus, equals: .next)
+                } else {
+                    nextButton.hidden()
                 }
-                .themedPrimaryButton()
-                .controlSize(.large)
-                .opacity(session.isWaitingForNext ? 1 : 0)
-                .disabled(!session.isWaitingForNext)
-                // Hidden from VoiceOver until it can be used, so a swipe never lands on a dead button.
-                .accessibilityHidden(!session.isWaitingForNext)
-                .accessibilityFocused(focus, equals: .next)
                 // Fix the card while the answer is fresh. Only the words change, not the schedule.
                 if let card = session.turns.last?.card {
                     Button {
@@ -316,6 +314,18 @@ private struct ColdCallTurnControls: View {
         .sheet(item: $editingCard) { card in
             EditCardSheet(card: card)
         }
+    }
+
+    private var nextButton: some View {
+        Button {
+            session.next()
+        } label: {
+            // The last card leads to the summary instead of another question.
+            Text(session.currentIndex + 1 >= session.queue.count ? "See results" : "Next question")
+                .font(theme.text(.headline)).frame(maxWidth: .infinity)
+        }
+        .themedPrimaryButton()
+        .controlSize(.large)
     }
 
     private func manualRatingButton(_ rating: Rating) -> some View {
@@ -459,6 +469,7 @@ private struct ColdCallSummaryRow: View {
                 }
                 if let rating = turn.rating {
                     Text(rating.label).font(theme.text(.subheadline, weight: .semibold))
+                        .accessibilityLabel("Rated \(rating.label)")
                 }
                 Spacer()
                 if updatesSchedule, let due = turn.nextDue {
@@ -469,6 +480,8 @@ private struct ColdCallSummaryRow: View {
             }
         }
         .padding(.vertical, 4)
+        // One VoiceOver stop per question instead of four.
+        .accessibilityElement(children: .combine)
     }
 }
 

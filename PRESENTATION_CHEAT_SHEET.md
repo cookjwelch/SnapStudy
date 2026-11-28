@@ -56,6 +56,21 @@ One line to open with: "SnapStudy turns a photo of your notes into flashcards, t
 - A unit test checks every Heights text color for at least 4.5:1 contrast. It caught a night color that was too dark.
 - Switching themes changes the whole app and the widget at once.
 
+## 7. Accessibility by design
+
+Say it this way: "Accessibility isn't a setting you have to find. It's how the app is built."
+
+- **Readable by default.** Every screen uses Atkinson Hyperlegible, a typeface from the Braille Institute where letters like I, l and 1 can't be confused. Nobody has to turn on a special mode.
+- **Dynamic Type everywhere.** Text grows with the phone's text size. At the largest sizes layouts restack: the due banner stacks, the rating buttons become a 2 by 2 grid, and long screens scroll.
+- **VoiceOver reads what matters.** The flashcard reads only the side that is showing, so the answer is never spoiled. Rating buttons say the full result ("Good. Next review in 1 day."). Deck rows read as one sentence. Charts read bar by bar. The Concept Map has a List view that works without seeing the graph.
+- **Cold Call is study without a screen.** The professor reads each question aloud, you answer out loud, and the AI grades the meaning, so a blind student can study a whole deck by voice.
+  - VoiceOver focus follows the session. When the professor finishes speaking, focus moves to Answer out loud, then to the result ("Correct. Back in 6 days."), then to Next question. Nobody has to hunt for the next button.
+  - With VoiceOver on, the microphone only listens after a double tap, so VoiceOver's own voice is never recorded as an answer.
+  - Typing is always one tap away.
+- **Respects system settings.** Reduce Motion turns the card flip into a fade and skips the shimmer. Heights colors pass a 4.5:1 contrast unit test.
+
+**Live demo tip:** in the iPhone's Settings, go to Accessibility, then Accessibility Shortcut, and pick VoiceOver. Triple-clicking the side button then turns VoiceOver on and off on stage.
+
 ## Safety net (say this if asked about risk)
 
 - Every big feature sits behind a Labs toggle and is fully hidden when off.
@@ -72,10 +87,11 @@ One line to open with: "SnapStudy turns a photo of your notes into flashcards, t
 
 ## Demo order (suggested)
 
-1. Home screen, due count, deck list.
+1. Home screen, due count, deck list. Mention the font is Atkinson Hyperlegible, on by default.
 2. Live scan of the printed slide, generate cards, edit, save.
 3. Review a few cards and point at the interval under each button.
 4. Stats, then Concept Map and tapping a weak concept.
 5. Cold Call on one deck.
-6. Say "Hey Siri" or show the widget.
-7. Switch Appearance to Heights and back.
+6. **Accessibility by design (about 45 seconds):** triple-click to turn on VoiceOver, swipe through a deck row and a flashcard, then show one Cold Call turn where focus jumps to the result and Next question on its own. Triple-click to turn it off.
+7. Say "Hey Siri" or show the widget.
+8. Switch Appearance to Heights and back.

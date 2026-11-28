@@ -108,6 +108,8 @@ struct DeckDetailView: View {
                         }
                     }
                     .padding(.vertical, 2)
+                    // One VoiceOver stop per card: question, answer and when it's due.
+                    .accessibilityElement(children: .combine)
                     .themedRow()
                     // Leading edge, so it doesn't fight with swipe to delete on the trailing edge.
                     .swipeActions(edge: .leading) {
