@@ -9,6 +9,7 @@ struct DeckDetailView: View {
     @State private var isDeleting = false
     @State private var deleteError: String?
     @State private var showColdCall = false
+    @State private var flaggingCard: Card?
     @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.theme) private var theme
@@ -92,12 +93,25 @@ struct DeckDetailView: View {
                             .font(theme.display(17, relativeTo: .headline))
                             .foregroundStyle(theme.textPrimary)
                         Text(card.back).foregroundStyle(theme.textSecondary)
-                        Text(dueText(for: card))
-                            .font(.caption)
-                            .foregroundStyle(card.isDue ? theme.dueText : theme.textMuted)
+                        HStack(spacing: 6) {
+                            Text(dueText(for: card))
+                                .font(.caption)
+                                .foregroundStyle(card.isDue ? theme.dueText : theme.textMuted)
+                            if card.flaggedAt != nil {
+                                Image(systemName: "flag.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(theme.textMuted)
+                                    .accessibilityLabel("Flagged")
+                            }
+                        }
                     }
                     .padding(.vertical, 2)
                     .themedRow()
+                    // Leading edge, so it doesn't fight with swipe to delete on the trailing edge.
+                    .swipeActions(edge: .leading) {
+                        Button("Flag card", systemImage: "flag") { flaggingCard = card }
+                            .tint(.orange)
+                    }
                 }
                 .onDelete { offsets in
                     for index in offsets { store.delete(cards[index]) }
@@ -123,6 +137,9 @@ struct DeckDetailView: View {
         }
         .fullScreenCover(item: $session) { session in
             ReviewView(session: session)
+        }
+        .sheet(item: $flaggingCard) { card in
+            FlagCardSheet(card: card)
         }
         .sheet(isPresented: $showColdCall) {
             ColdCallSetupView(title: deck.title, cards: cards)

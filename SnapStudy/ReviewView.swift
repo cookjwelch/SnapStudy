@@ -20,6 +20,7 @@ struct ReviewView: View {
     /// For the review_completed analytics event.
     @State private var againCount = 0
     @State private var didLogCompletion = false
+    @State private var flaggingCard: Card?
 
     var body: some View {
         Group {
@@ -43,6 +44,16 @@ struct ReviewView: View {
         }
         // Closing early still counts, as long as at least one card was rated.
         .onDisappear { logCompletion() }
+        // Flag a wrong or unhelpful card. An edit keeps its place and schedule in the queue,
+        // and a deleted card leaves the queue without counting as reviewed.
+        .sheet(item: $flaggingCard) { card in
+            FlagCardSheet(card: card, onEdited: { edited in
+                if let index = queue.firstIndex(where: { $0.id == edited.id }) { queue[index] = edited }
+            }, onDeleted: {
+                queue.removeAll { $0.id == card.id }
+                resetToQuestion()
+            })
+        }
         // A success tap on Good and Easy, a light tap on Again and Hard. Classic stays silent.
         .sensoryFeedback(trigger: feedbackCount) { _, _ in
             theme.isClassic ? nil : (lastWasSuccess ? .success : .impact(weight: .light))
@@ -85,6 +96,7 @@ struct ReviewView: View {
 
                 FlashcardView(card: card, showAnswer: $showAnswer)
                     .id(card.id)
+                    .overlay(alignment: .topTrailing) { flagButton(for: card) }
 
                 Spacer()
 
@@ -161,6 +173,7 @@ struct ReviewView: View {
 
                 FlashcardView(card: card, showAnswer: $showAnswer)
                     .id(card.id)
+                    .overlay(alignment: .topTrailing) { flagButton(for: card) }
                     .overlay { HeightsShimmer(trigger: shimmerCount) }
 
                 Spacer(minLength: 0)
@@ -290,6 +303,23 @@ struct ReviewView: View {
         reviewedCount += 1
         celebrate(success: gotIt)
         resetToQuestion()
+    }
+
+    /// A small flag in the card's top corner, shown on the answer side.
+    @ViewBuilder
+    private func flagButton(for card: Card) -> some View {
+        if showAnswer {
+            Button {
+                flaggingCard = card
+            } label: {
+                Image(systemName: "flag")
+                    .font(.body)
+                    .foregroundStyle(theme.isClassic ? AnyShapeStyle(.secondary) : AnyShapeStyle(theme.textMuted))
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Flag this card")
+            .padding(.top, theme.isClassic ? 0 : 6)
+        }
     }
 
     /// Logs the session once. Only counts, never card text. Practice sessions rate nothing.

@@ -219,6 +219,23 @@ final class DeckStore {
         }
     }
 
+    /// Marks a card as flagged and sends a copy of the report to the `cardFeedback`
+    /// collection, so the developer can see flags from every tester. Waits for the server.
+    func flag(_ card: Card, reason: FlagReason) async throws {
+        guard let uid, let id = card.id else { return }
+        let now = Date.now
+        let batch = db.batch()
+        batch.updateData(["flaggedAt": Timestamp(date: now), "flagReason": reason.rawValue],
+                         forDocument: userRef(uid).collection("cards").document(id))
+        let report = CardFeedback(uid: uid, deckId: card.deckId, cardId: id, reason: reason.rawValue,
+                                  front: card.front, back: card.back, createdAt: now,
+                                  appVersion: CardFeedback.currentAppVersion)
+        try batch.setData(from: report, forDocument: db.collection("cardFeedback").document())
+        try await batch.commit()
+        // Only the reason is logged, never the card text.
+        AnalyticsService.cardFlagged(reason: reason.rawValue)
+    }
+
     func delete(_ card: Card) {
         guard let uid, let id = card.id else { return }
         userRef(uid).collection("cards").document(id).delete()

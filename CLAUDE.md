@@ -46,6 +46,8 @@ SnapStudy/
   Services/AppCheckSetup.swift    App Check: debug provider in debug builds, App Attest with DeviceCheck fallback in release
   Services/UsageLimiter.swift     Daily AI limits per user in users/{uid}/usage/{day} (rules pure, tested)
   Services/AnalyticsService.swift Typed analytics events, once-a-day active_day, opt-out (rules pure, tested)
+  Models/CardFlag.swift           FlagReason and the CardFeedback report (Foundation only, tested)
+  Views/FlagCardSheet.swift       Flag a bad card, then edit, delete or keep it
   Views/WelcomeView.swift         First screen: Try it now (guest) or I have an account
   Views/CreateAccountView.swift   Guest to account sheet, plus the home screen guest banner
   Services/DeckStore.swift        Firestore listeners, queries (due cards, stage counts), writes
@@ -116,6 +118,7 @@ SnapStudyTests/
   AccountDeletionTests.swift
   UsageLimiterTests.swift
   AnalyticsRulesTests.swift
+  CardFlagTests.swift
 ```
 
 ## Data model
@@ -124,9 +127,10 @@ Firestore layout:
 
 ```
 users/{uid}/decks/{deckId}   title, createdAt, sourcePageCount
-users/{uid}/cards/{cardId}   deckId, front, back, ease, interval, reps, lapses, dueDate, lastReviewed
+users/{uid}/cards/{cardId}   deckId, front, back, ease, interval, reps, lapses, dueDate, lastReviewed, flaggedAt?, flagReason?
 users/{uid}/reviews/{reviewId} cardId, deckId, rating, date, source (one per rating, for the Stats chart; source is "coldCall" or missing)
 users/{uid}/conceptMaps/current  one ConceptMap document (Labs: Concept Map)
+cardFeedback/{id}               top-level flag reports: uid, deckId, cardId, reason, front, back, createdAt, appVersion (create only)
 users/{uid}/usage/{yyyy-MM-dd}  deckGenerations, conceptMapBuilds, coldCallGrades (daily AI counters; rules in firestore.rules)
 ```
 

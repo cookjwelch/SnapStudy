@@ -14,6 +14,13 @@ service cloud.firestore {
       return after is int && after >= before && after - before <= 1 && after <= limit;
     }
 
+    // Bad card reports. Anyone signed in can add one with their own uid, and nobody can
+    // read, change or delete them from the app. The developer reads them in the console.
+    match /cardFeedback/{report} {
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow read, update, delete: if false;
+    }
+
     match /users/{uid} {
       allow read, write: if signedInAs(uid);
 

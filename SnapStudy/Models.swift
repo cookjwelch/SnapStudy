@@ -27,6 +27,10 @@ struct Card: Identifiable, Codable, Hashable {
     var dueDate: Date = .now
     var lastReviewed: Date?
 
+    // Set when someone flags the card as wrong or unhelpful. Older app versions ignore these.
+    var flaggedAt: Date?
+    var flagReason: String?
+
     var isDue: Bool { dueDate <= .now }
 
     enum Stage: String, CaseIterable {
