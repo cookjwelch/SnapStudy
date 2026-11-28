@@ -99,6 +99,7 @@ struct ColdCallView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
     @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
 
     var body: some View {
         NavigationStack {
@@ -127,7 +128,7 @@ struct ColdCallView: View {
         .task { await session.run() }
         // Turning the flag off mid-session ends it and keeps the ratings already given.
         .onChange(of: coldCallEnabled) {
-            if !coldCallEnabled {
+            if !ColdCallAccess.isAvailable(labsFlag: coldCallEnabled, voiceOverOn: voiceOverOn) {
                 session.end()
                 dismiss()
             }

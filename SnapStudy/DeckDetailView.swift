@@ -11,6 +11,7 @@ struct DeckDetailView: View {
     @State private var showColdCall = false
     @State private var flaggingCard: Card?
     @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.theme) private var theme
 
@@ -69,7 +70,7 @@ struct DeckDetailView: View {
                 .themedRow(.clear)
 
                 // Labs: a professor quizzes you out loud on this deck.
-                if coldCallEnabled {
+                if ColdCallAccess.isAvailable(labsFlag: coldCallEnabled, voiceOverOn: voiceOverOn) {
                     Button {
                         showColdCall = true
                     } label: {
@@ -83,7 +84,7 @@ struct DeckDetailView: View {
                 }
             }
 
-            Section("Cards") {
+            Section {
                 if cards.isEmpty {
                     Text("No cards left in this deck.")
                         .foregroundStyle(theme.textMuted)
@@ -120,6 +121,9 @@ struct DeckDetailView: View {
                 .onDelete { offsets in
                     for index in offsets { store.delete(cards[index]) }
                 }
+            } header: {
+                // A heading, so the VoiceOver rotor can jump straight to the cards.
+                Text("Cards").accessibilityAddTraits(.isHeader)
             }
         }
         .themedListBackground()

@@ -133,8 +133,8 @@
         }, {
           "target": "SnapStudyWidgetExtension",
           "inclusions": [
-            "HeightsPalette.swift",
             "AppFont.swift",
+            "HeightsPalette.swift",
             "StudySnapshot.swift",
             "ThemeChoice.swift",
             "WidgetIntents.swift",

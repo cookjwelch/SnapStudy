@@ -1,4 +1,5 @@
 import AppIntents
+import UIKit
 import SwiftUI
 
 /// "Quiz me on Fixed Income in SnapStudy": opens a review of that deck's due cards,
@@ -59,8 +60,13 @@ struct ColdCallIntent: AppIntent {
     var deck: DeckEntity?
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        guard IntentReplies.isEnabled else { return .result(dialog: "\(IntentReplies.flagOff)") }
-        guard IntentReplies.coldCallEnabled else { return .result(dialog: "\(IntentReplies.coldCallOff)") }
+        // VoiceOver users don't need either Labs switch: voice-first study is built for them.
+        let voiceOverOn = await MainActor.run { UIAccessibility.isVoiceOverRunning }
+        guard ColdCallAccess.siriCanColdCall(siriFlag: IntentReplies.isEnabled,
+                                             coldCallFlag: IntentReplies.coldCallEnabled,
+                                             voiceOverOn: voiceOverOn) else {
+            return .result(dialog: "\(IntentReplies.isEnabled ? IntentReplies.coldCallOff : IntentReplies.flagOff)")
+        }
         let deckId = deck?.id
         await MainActor.run { AppRouter.shared.pending = .coldCall(deckId: deckId) }
         if systemContext.currentMode.canContinueInForeground {

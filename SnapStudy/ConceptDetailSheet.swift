@@ -14,6 +14,7 @@ struct ConceptDetailSheet: View {
     @State private var session: ReviewSession?
     @State private var showColdCall = false
     @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var mastery: Double? { ConceptMastery.mastery(of: concept.cardIds, in: cardsById) }
@@ -111,7 +112,7 @@ struct ConceptDetailSheet: View {
             .disabled(cluster.cards.isEmpty)
 
             // Labs: questions on this concept first, then on its neighbors.
-            if coldCallEnabled {
+            if ColdCallAccess.isAvailable(labsFlag: coldCallEnabled, voiceOverOn: voiceOverOn) {
                 Button {
                     showColdCall = true
                 } label: {

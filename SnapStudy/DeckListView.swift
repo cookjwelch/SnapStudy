@@ -21,6 +21,9 @@ struct DeckListView: View {
     @State private var showSettings = false
     @State private var showConceptMap = false
     @State private var showCreateAccount = false
+    @State private var showHomeColdCall = false
+    @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
     @State private var confirmGuestSignOut = false
     @AppStorage(GuestFlow.dismissalsKey) private var bannerDismissals = 0
     @AppStorage(GuestFlow.sessionsKey) private var completedSessions = 0
@@ -58,7 +61,21 @@ struct DeckListView: View {
                     }
                 }
 
-                Section("Decks") {
+                // Cold Call straight from home, a couple of swipes after launch. Due cards
+                // come first, then the weakest ones. Always shown to VoiceOver users.
+                if ColdCallAccess.isAvailable(labsFlag: coldCallEnabled, voiceOverOn: voiceOverOn), !store.cards.isEmpty {
+                    Section {
+                        Button {
+                            showHomeColdCall = true
+                        } label: {
+                            Label("Cold call all decks", systemImage: "mic.fill")
+                        }
+                        .accessibilityHint("A professor asks you questions out loud and grades your spoken answers.")
+                        .themedRow()
+                    }
+                }
+
+                Section {
                     if !store.hasLoadedDecks {
                         HStack(spacing: 12) {
                             ProgressView()
@@ -81,6 +98,9 @@ struct DeckListView: View {
                         }
                         .themedRow()
                     }
+                } header: {
+                    // A heading, so the VoiceOver rotor can jump straight to the decks.
+                    Text("Decks").accessibilityAddTraits(.isHeader)
                 }
             }
             .themedListBackground()
@@ -129,6 +149,9 @@ struct DeckListView: View {
             }
             .sheet(isPresented: $showCreateAccount) {
                 CreateAccountView()
+            }
+            .sheet(isPresented: $showHomeColdCall) {
+                ColdCallSetupView(title: "All Decks", cards: store.cards)
             }
             // A guest's decks live only on this account, so signing out loses them.
             .confirmationDialog("Guest decks will be lost. Create an account first?",

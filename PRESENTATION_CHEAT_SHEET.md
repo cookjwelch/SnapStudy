@@ -67,6 +67,8 @@ Say it this way: "Accessibility isn't a setting you have to find. It's how the a
   - VoiceOver focus follows the session. When the professor finishes speaking, focus moves to Answer out loud, then to the result ("Correct. Back in 6 days."), then to Next question. Nobody has to hunt for the next button.
   - With VoiceOver on, the microphone only listens after a double tap, so VoiceOver's own voice is never recorded as an answer.
   - Typing is always one tap away.
+  - **No hidden switch for blind users.** Cold Call is a Labs feature for everyone else, but when VoiceOver is on it is always available, including "Hey Siri, cold call me in SnapStudy".
+  - **Two swipes from launch.** Home has a "Cold call all decks" button right under the due count, and the "Decks" and "Cards" headings work with the VoiceOver rotor.
 - **Respects system settings.** Reduce Motion turns the card flip into a fade and skips the shimmer. Heights colors pass a 4.5:1 contrast unit test.
 
 **Live demo tip:** in the iPhone's Settings, go to Accessibility, then Accessibility Shortcut, and pick VoiceOver. Triple-clicking the side button then turns VoiceOver on and off on stage.

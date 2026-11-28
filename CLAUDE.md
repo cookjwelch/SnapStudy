@@ -121,6 +121,7 @@ SnapStudyTests/
   UsageLimiterTests.swift
   AnalyticsRulesTests.swift
   CardFlagTests.swift
+  ColdCallAccessTests.swift
 ```
 
 ## Data model
