@@ -207,8 +207,9 @@ final class ColdCallSession: Identifiable {
         shownGrade = grade
         phase = .feedback
         await speech.speak(feedback)
-        // Typed answers wait for Next, so the feedback doesn't vanish before it's read.
-        if typingThisCard || grade == nil { await awaitNext() }
+        // Every answer waits for the student to tap Next, so there is time to read and
+        // absorb the feedback. The next question is already being prepared meanwhile.
+        await awaitNext()
     }
 
     private func ask(_ text: String) async {

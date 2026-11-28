@@ -245,7 +245,9 @@ private struct ColdCallTurnControls: View {
                 Button {
                     session.next()
                 } label: {
-                    Text("Next").font(.headline).frame(maxWidth: .infinity)
+                    // The last card leads to the summary instead of another question.
+                    Text(session.currentIndex + 1 >= session.queue.count ? "See results" : "Next question")
+                        .font(.headline).frame(maxWidth: .infinity)
                 }
                 .themedPrimaryButton()
                 .controlSize(.large)
