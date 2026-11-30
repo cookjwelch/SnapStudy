@@ -5,7 +5,7 @@ import FirebaseAILogic
 enum ColdCallTone: String, CaseIterable, Identifiable {
     case supportive = "Supportive"
     case socratic = "Socratic"
-    case tough = "Tough Professor"
+    case sassy = "Sassy Teacher"
 
     var id: String { rawValue }
 
@@ -14,7 +14,20 @@ enum ColdCallTone: String, CaseIterable, Identifiable {
         switch self {
         case .supportive: "supportive and encouraging"
         case .socratic: "Socratic, curious and probing"
-        case .tough: "tough but fair, demanding precision"
+        case .sassy: "sassy, sarcastic"
+        }
+    }
+
+    /// Extra direction for the feedback, beyond the one-word tone.
+    var feedbackStyle: String {
+        switch self {
+        case .supportive, .socratic:
+            ""
+        case .sassy:
+            """
+
+            - Style: when the answer is wrong or vague, give playful, sarcastic attitude, like an eye roll you can hear, then still teach the key idea. When it's right, sound grudgingly impressed. Keep it witty and light. Tease the answer, never the person, and no profanity.
+            """
         }
     }
 }
@@ -75,7 +88,7 @@ enum ColdCallGrader {
 
         - verdict: "correct" if the key idea is there, even in different words. "partial" if part of it is there. "vague" if they talk around it without committing to the idea. "incorrect" if it is wrong or missing.
         - rating: "easy" only for a crisp, complete, confident answer. "good" for correct. "hard" for partial or correct only after a follow-up. "again" for incorrect.
-        - feedback: one or two spoken sentences, 30 words or fewer, in your tone. When the answer was not correct, include the key idea. Do not use dashes; use commas or periods.
+        - feedback: one or two spoken sentences, 30 words or fewer, in your tone. When the answer was not correct, include the key idea. Do not use dashes; use commas or periods.\(tone.feedbackStyle)
         - followUp: one probing question if the verdict is "partial" or "vague" AND no follow-up has been asked yet for this card. Otherwise an empty string.
         Ignore filler words and small transcription errors.
         """
