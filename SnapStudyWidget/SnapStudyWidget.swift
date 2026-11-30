@@ -71,7 +71,8 @@ struct WidgetLook {
 
     init(choice: ThemeChoice, isDark: Bool, family: WidgetFamily) {
         switch choice.variant(isDark: isDark) {
-        case .classic: palette = nil
+        // Index Card gets its own widget look in milestone I3. Until then it draws like Classic.
+        case .classic, .indexCardLight, .indexCardNight: palette = nil
         case .heightsLight: palette = .light
         case .heightsNight: palette = .night
         }

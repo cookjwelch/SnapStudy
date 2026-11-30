@@ -61,9 +61,10 @@ SnapStudy/
   Views/ReminderSettingsView.swift Reminder on/off toggle and time picker (@AppStorage)
   Views/SettingsView.swift        Settings sheet: Appearance, Labs toggles (Concept Map, Siri and Widgets), privacy, delete account
   App/Labs.swift                  LabsKey: @AppStorage keys for the Labs flags (default off)
-  App/ThemeChoice.swift           Appearance choice (Classic, Heights, always light) and light or night (pure, tested, shared with the widget)
+  App/ThemeChoice.swift           Appearance choice (Index Card, Classic, Heights, always light), light or night, Atkinson toggle key (pure, tested, shared with the widget)
   App/HeightsPalette.swift        Heights colors as hex plus the WCAG contrast check (pure, tested)
-  App/Theme.swift                 Theme tokens, .classic and .heights values, @Environment(\.theme)
+  App/IndexCardPalette.swift      Index Card colors (light and night) as hex, the default look (pure, tested)
+  App/Theme.swift                 Theme tokens, .indexCard, .classic and .heights values, @Environment(\.theme)
   Views/ThemeComponents.swift     ThemedCard, ThemedHeader, ThemedSectionLabel, rating and primary button styles
   Models/ConceptMap.swift         ConceptNode, ConceptLink, ConceptMap (Phase A)
   Services/ForceLayout.swift      Hand-written force-directed graph layout (pure, tested)
