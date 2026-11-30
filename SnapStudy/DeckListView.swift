@@ -22,8 +22,6 @@ struct DeckListView: View {
     @State private var showConceptMap = false
     @State private var showCreateAccount = false
     @State private var showHomeColdCall = false
-    @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
     @State private var confirmGuestSignOut = false
     @AppStorage(GuestFlow.dismissalsKey) private var bannerDismissals = 0
     @AppStorage(GuestFlow.sessionsKey) private var completedSessions = 0
@@ -62,8 +60,8 @@ struct DeckListView: View {
                 }
 
                 // Cold Call straight from home, a couple of swipes after launch. Due cards
-                // come first, then the weakest ones. Always shown to VoiceOver users.
-                if ColdCallAccess.isAvailable(labsFlag: coldCallEnabled, voiceOverOn: voiceOverOn), !store.cards.isEmpty {
+                // come first, then the weakest ones.
+                if !store.cards.isEmpty {
                     Section {
                         Button {
                             showHomeColdCall = true

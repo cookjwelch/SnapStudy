@@ -59,7 +59,7 @@ SnapStudy/
   Views/DeckDetailView.swift      Stage stats, study button, card list, delete deck
   Views/StatsView.swift           Swift Charts: cards by stage and reviews per day
   Views/ReminderSettingsView.swift Reminder on/off toggle and time picker (@AppStorage)
-  Views/SettingsView.swift        Settings sheet with the Labs toggles (experimental features)
+  Views/SettingsView.swift        Settings sheet: Appearance, Labs toggles (Concept Map, Siri and Widgets), privacy, delete account
   App/Labs.swift                  LabsKey: @AppStorage keys for the Labs flags (default off)
   App/ThemeChoice.swift           Appearance choice (Classic, Heights, always light) and light or night (pure, tested, shared with the widget)
   App/HeightsPalette.swift        Heights colors as hex plus the WCAG contrast check (pure, tested)
@@ -80,7 +80,7 @@ SnapStudy/
   Services/ColdCallGrader.swift   Gemini call that grades a spoken answer, with professor tones
   Services/SystemSpeechIO.swift   SpeechIO protocol plus Apple speech: speak, listen, live transcript, level
   Views/ColdCallMicControls.swift Level meter and the answer button (tap or Hold to talk)
-  Services/NaturalSpeechIO.swift  Labs: Gemini text-to-speech voice (questions prefetched whole, other lines streamed)
+  Services/NaturalSpeechIO.swift  Gemini text-to-speech voice, on by default (questions prefetched whole, other lines streamed)
   Services/SpeechAudio.swift      Trims noise after the last word and fades clip edges (pure, tested)
   Models/StudySnapshot.swift      Widget snapshot and widget ratings queue (Foundation only, shared with the widget)
   Intents/DeckEntity.swift        Deck as an App Entity (indexed in Spotlight), DeckQuery, and OpenDeckIntent for Spotlight taps

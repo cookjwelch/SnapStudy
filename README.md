@@ -42,18 +42,26 @@ SnapStudy does the setup for you. The camera and the AI write the questions, and
 - A stats screen charts cards by stage (new, learning, mastered) and reviews per day.
 - Try it as a guest with no sign-up, and keep everything when you create an account.
 
+### Cold Call: study out loud
+A professor quizzes you out loud. Each question is read in a natural Gemini voice, you answer by speaking, and the AI grades your answer against the card. Vague answers get one follow-up question, and the result feeds straight into your schedule. Pick a Supportive, Socratic or Sassy Teacher style. Hold to talk works in a noisy room, and you can type instead at any time.
+
+**Why answer out loud?** Psychologists call it the *production effect*: saying something aloud while you study makes it more memorable than reading it silently. University of Waterloo researchers report that earlier studies showed a consistent 14 to 20 percent advantage for reading aloud, most likely because of distinctiveness. Later, you remember "I said that out loud." Two caveats from the same research shaped how SnapStudy uses it:
+- **The boost comes from contrast.** When everything is said aloud, most of the advantage disappears. That's why SnapStudy pairs silent flashcard review with spoken Cold Call sessions instead of making everything spoken.
+- **Reading aloud helps memory more than understanding** (a 2024 study). The bigger lever is what Cold Call actually asks for: recalling the answer from memory and saying it. Retrieval practice is one of the strongest study techniques known, and a 2025 review found that answering out loud is especially helpful for demanding material, while answering silently is quicker but less thorough.
+
+<!-- Add links to the Waterloo production-effect research, the 2024 reading-aloud study and the 2025 retrieval practice review -->
+
 ### Accessibility by design
 Accessibility isn't a setting you have to find. It's how the app is built.
 - **Readable by default.** Every screen uses Atkinson Hyperlegible, a typeface from the Braille Institute where letters like I, l and 1 can't be confused. No special mode to turn on.
 - **Dynamic Type everywhere.** Text grows with the phone's text size, and layouts restack at the largest sizes.
 - **VoiceOver reads what matters.** Flashcards read only the side that's showing, rating buttons say the result ("Good. Next review in 1 day."), deck rows read as one sentence, charts read bar by bar, and the Concept Map has a list view that works without seeing the graph.
-- **Study without a screen.** Cold Call reads each question aloud and grades a spoken answer. VoiceOver users get it automatically, even with Labs switched off. VoiceOver focus follows the session, and the microphone only listens after a double tap, so VoiceOver's own voice is never recorded.
+- **Study without a screen.** Cold Call reads each question aloud and grades a spoken answer. VoiceOver focus follows the session, and the microphone only listens after a double tap, so VoiceOver's own voice is never recorded. "Hey Siri, cold call me in SnapStudy" works for VoiceOver users without any setup.
 - **Respects system settings.** Reduce Motion turns the card flip into a fade, and the Heights colors pass a 4.5:1 contrast check in the unit tests.
 
 ### Labs (experimental, switched on in Settings)
 - **Siri and Widgets.** Ask Siri "Quiz me on Fixed Income in SnapStudy" to open a review of that deck, or "How many cards are due in SnapStudy" for an answer without opening the app. The medium and large widgets let you reveal and rate a due card from the home screen. Decks show up in Spotlight, and the main actions are in the Shortcuts app. (The plain cards-due widget works without this switch.)
 - **Concept Map.** Reads every deck, finds the core ideas and how they connect, including links between different courses, and draws them as an interactive graph colored by how well you know each one. Tap a weak concept to study just those cards.
-- **Cold Call.** Quizzes you out loud like a professor. You answer by speaking, the AI grades your answer against the card, pushes back with a follow-up when you're vague, and feeds the result into your schedule. An optional natural voice uses Gemini text-to-speech.
 
 ### Themes
 - Choose Classic or **Heights**, a maroon, gold and ivory look with a serif display face and a matching dark mode. The widget follows your choice.
@@ -152,7 +160,7 @@ Demo/               A printable slide for live scanning
 firestore.rules     Firestore security rules
 ```
 
-`CLAUDE.md` has a file-by-file map. The specs I wrote for each phase of the build and handed to my AI pair programmer are in the root: `MOONSHOTS.md` (Concept Map and Cold Call), `SIRI_WIDGETS.md`, `HEIGHTS_THEME.md` and `BETA.md`. They're a fair record of how the app was planned, milestone by milestone.
+`CLAUDE.md` has a file-by-file map. The specs I wrote for each phase of the build and handed to my AI pair programmer are in the root: `MOONSHOTS.md` (Concept Map and Cold Call, which started in Labs), `SIRI_WIDGETS.md`, `HEIGHTS_THEME.md` and `BETA.md`. They're a fair record of how the app was planned, milestone by milestone.
 
 ---
 

@@ -27,7 +27,7 @@ One line to open with: "SnapStudy turns a photo of your notes into flashcards, t
 - Dot color comes from live mastery, computed from the cards' schedules, so studying changes the map.
 - **If asked why not a library:** I wanted to understand it, and it is about 150 lines.
 
-## 3. Cold Call (Labs)
+## 3. Cold Call (a main feature, natural voice by default)
 
 - A "professor" asks a card out loud, you answer by voice, Gemini grades it.
 - **Rules live in plain Swift (`ColdCallPolicy`), not in the AI:** a give-up ("I don't know") skips the AI and counts as Again. Incorrect is always Again. Partial is capped at Hard. At most one follow-up per card, and after a follow-up the best rating is Hard.
@@ -35,6 +35,8 @@ One line to open with: "SnapStudy turns a photo of your notes into flashcards, t
 - Queue: due cards first, then the ones you know least.
 - Speed: questions are reworded in one batch while you pick options, and low "thinking" settings cut the grading wait to about 2 seconds.
 - Simulator note: the microphone crashes the Simulator, so answers are typed there. Use the real phone for voice.
+
+**Why out loud (say this):** "Psychologists call it the production effect. Saying an answer out loud makes it more memorable than reading it silently, because you remember saying it. The research also says the boost comes from contrast, so SnapStudy mixes silent flashcards with spoken Cold Call instead of making everything spoken. And answering from memory, out loud, is retrieval practice, one of the strongest study techniques we know."
 
 ## 4. The natural voice, and the static bug
 
@@ -67,7 +69,7 @@ Say it this way: "Accessibility isn't a setting you have to find. It's how the a
   - VoiceOver focus follows the session. When the professor finishes speaking, focus moves to Answer out loud, then to the result ("Correct. Back in 6 days."), then to Next question. Nobody has to hunt for the next button.
   - With VoiceOver on, the microphone only listens after a double tap, so VoiceOver's own voice is never recorded as an answer.
   - Typing is always one tap away.
-  - **No hidden switch for blind users.** Cold Call is a Labs feature for everyone else, but when VoiceOver is on it is always available, including "Hey Siri, cold call me in SnapStudy".
+  - **No hidden switch.** Cold Call is a main feature with the natural voice on by default, and for VoiceOver users "Hey Siri, cold call me in SnapStudy" works without turning anything on.
   - **Two swipes from launch.** Home has a "Cold call all decks" button right under the due count, and the "Decks" and "Cards" headings work with the VoiceOver rotor.
 - **Respects system settings.** Reduce Motion turns the card flip into a fade and skips the shimmer. Heights colors pass a 4.5:1 contrast unit test.
 
@@ -75,7 +77,7 @@ Say it this way: "Accessibility isn't a setting you have to find. It's how the a
 
 ## Safety net (say this if asked about risk)
 
-- Every big feature sits behind a Labs toggle and is fully hidden when off.
+- Experimental features (Concept Map, Siri and Widgets) sit behind Labs toggles and are fully hidden when off. Cold Call graduated from Labs once it was stable.
 - New Firestore data only adds optional fields, so old versions keep working.
 - Tags `demo-safe-1` to `demo-safe-6` mark known-good versions to roll back to.
 - 101 unit tests cover the scheduler, graph cleanup, layout, grading rules, audio trimming, widget storage and contrast.

@@ -40,16 +40,15 @@ enum SharedDefaults {
     }
 }
 
-/// Who can use Cold Call. It is a Labs feature, but voice-first study helps VoiceOver
-/// users most, so for them it is always on, with no hidden switch to find first.
+/// Cold Call is a main feature, open to everyone. Siri still needs the Siri and Widgets
+/// Labs switch, except for VoiceOver users, for whom "Cold call me" always works.
 nonisolated enum ColdCallAccess {
-    static func isAvailable(labsFlag: Bool, voiceOverOn: Bool) -> Bool {
-        labsFlag || voiceOverOn
+    static func siriCanColdCall(siriFlag: Bool, voiceOverOn: Bool) -> Bool {
+        voiceOverOn || siriFlag
     }
 
-    /// Siri normally needs both the Siri and Widgets switch and the Cold Call switch.
-    /// With VoiceOver on, "Cold call me" just works.
-    static func siriCanColdCall(siriFlag: Bool, coldCallFlag: Bool, voiceOverOn: Bool) -> Bool {
-        voiceOverOn || (siriFlag && coldCallFlag)
+    /// The natural Gemini voice is on unless the person turned it off.
+    static func naturalVoice(stored: Bool?) -> Bool {
+        stored ?? true
     }
 }

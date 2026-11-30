@@ -60,12 +60,10 @@ struct ColdCallIntent: AppIntent {
     var deck: DeckEntity?
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        // VoiceOver users don't need either Labs switch: voice-first study is built for them.
+        // VoiceOver users don't need the Labs switch: voice-first study is built for them.
         let voiceOverOn = await MainActor.run { UIAccessibility.isVoiceOverRunning }
-        guard ColdCallAccess.siriCanColdCall(siriFlag: IntentReplies.isEnabled,
-                                             coldCallFlag: IntentReplies.coldCallEnabled,
-                                             voiceOverOn: voiceOverOn) else {
-            return .result(dialog: "\(IntentReplies.isEnabled ? IntentReplies.coldCallOff : IntentReplies.flagOff)")
+        guard ColdCallAccess.siriCanColdCall(siriFlag: IntentReplies.isEnabled, voiceOverOn: voiceOverOn) else {
+            return .result(dialog: "\(IntentReplies.flagOff)")
         }
         let deckId = deck?.id
         await MainActor.run { AppRouter.shared.pending = .coldCall(deckId: deckId) }
