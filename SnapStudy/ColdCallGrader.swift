@@ -5,7 +5,7 @@ import FirebaseAILogic
 enum ColdCallTone: String, CaseIterable, Identifiable {
     case supportive = "Supportive"
     case socratic = "Socratic"
-    case sassy = "Sassy Teacher"
+    case sassy = "Sassy"
 
     var id: String { rawValue }
 

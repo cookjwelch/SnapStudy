@@ -43,7 +43,7 @@ SnapStudy does the setup for you. The camera and the AI write the questions, and
 - Try it as a guest with no sign-up, and keep everything when you create an account.
 
 ### Cold Call: study out loud
-A professor quizzes you out loud. Each question is read in a natural Gemini voice, you answer by speaking, and the AI grades your answer against the card. Vague answers get one follow-up question, and the result feeds straight into your schedule. Pick a Supportive, Socratic or Sassy Teacher style. Hold to talk works in a noisy room, and you can type instead at any time.
+A professor quizzes you out loud. Each question is read in a natural Gemini voice, you answer by speaking, and the AI grades your answer against the card. Vague answers get one follow-up question, and the result feeds straight into your schedule. Pick a Supportive, Socratic or Sassy style. Hold to talk works in a noisy room, and you can type instead at any time.
 
 **Why answer out loud?** Psychologists call it the *production effect*: saying something aloud while you study makes it more memorable than reading it silently. University of Waterloo researchers report that earlier studies showed a consistent 14 to 20 percent advantage for reading aloud, most likely because of distinctiveness. Later, you remember "I said that out loud." Two caveats from the same research shaped how SnapStudy uses it:
 - **The boost comes from contrast.** When everything is said aloud, most of the advantage disappears. That's why SnapStudy pairs silent flashcard review with spoken Cold Call sessions instead of making everything spoken.
