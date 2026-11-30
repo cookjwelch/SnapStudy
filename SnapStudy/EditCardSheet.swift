@@ -57,6 +57,8 @@ struct EditCardSheet: View {
         // Start from the newest copy in the store, so a schedule that changed while this
         // sheet was open (a rating, the widget) is never overwritten by an older copy.
         var edited = store.cards.first { $0.id == card.id } ?? card
+        // A new question makes the old Cold Call wordings out of date.
+        if edited.front != front { edited.recentQuestions = nil }
         edited.front = front
         edited.back = back
         store.save(edited)

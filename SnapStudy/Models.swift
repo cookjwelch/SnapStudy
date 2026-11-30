@@ -31,6 +31,9 @@ struct Card: Identifiable, Codable, Hashable {
     var flaggedAt: Date?
     var flagReason: String?
 
+    // The last few ways Cold Call asked this card out loud, oldest first. Older app versions ignore it.
+    var recentQuestions: [String]?
+
     var isDue: Bool { dueDate <= .now }
 
     enum Stage: String, CaseIterable {

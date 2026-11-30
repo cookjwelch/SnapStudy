@@ -213,6 +213,8 @@ private struct ColdCallTurnStatus: View {
             Text(session.speech.liveTranscript.isEmpty ? "Listening..." : session.speech.liveTranscript)
                 .font(theme.text(.title3))
                 .foregroundStyle(session.speech.liveTranscript.isEmpty ? theme.textMuted : theme.textPrimary)
+        case .asking where session.isRewording:
+            ProgressView("Finding another way to ask...")
         case .grading:
             ProgressView("Thinking...")
         case .feedback:
@@ -259,8 +261,12 @@ private struct ColdCallTurnControls: View {
                                  start: {}, finish: { session.finishAnswer() })
                         .accessibilityFocused(focus, equals: .answer)
                 }
-                Button("Type instead") { session.typeInstead() }
-                    .font(theme.text(.footnote))
+                HStack {
+                    askAnotherWayButton
+                    Spacer()
+                    Button("Type instead") { session.typeInstead() }
+                }
+                .font(theme.text(.footnote))
             case .typing:
                 TextField("Type your answer", text: $typed, axis: .vertical)
                     .themedField()
@@ -275,6 +281,8 @@ private struct ColdCallTurnControls: View {
                 }
                 .themedPrimaryButton()
                 .controlSize(.large)
+                askAnotherWayButton
+                    .font(theme.text(.footnote))
             case .manualRating:
                 HStack {
                     ForEach(Rating.allCases) { rating in
@@ -312,6 +320,19 @@ private struct ColdCallTurnControls: View {
         }
         .sheet(item: $editingCard) { card in
             EditCardSheet(card: card)
+        }
+    }
+
+    /// One tap asks the same card in new words. Hidden once the card's rewordings are used up.
+    @ViewBuilder private var askAnotherWayButton: some View {
+        if session.canAskAnotherWay {
+            Button {
+                session.askAnotherWay()
+            } label: {
+                Label("Ask it another way", systemImage: "arrow.triangle.2.circlepath")
+            }
+            .accessibilityLabel("Ask it another way")
+            .accessibilityHint("The professor asks the same question in different words.")
         }
     }
 

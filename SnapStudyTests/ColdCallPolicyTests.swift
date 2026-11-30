@@ -111,4 +111,22 @@ struct ColdCallPolicyTests {
         let queue = ColdCallPolicy.queue(from: own, fillingWith: neighbors, length: 3, now: now)
         #expect(queue.map(\.id) == ["own1", "own2", "dueNeighbor"])
     }
+
+    @Test func historyKeepsTheNewestThreeWordingsWithoutRepeats() {
+        var history = ColdCallPolicy.remembering("What is duration?", in: nil)
+        history = ColdCallPolicy.remembering("Why does duration matter?", in: history)
+        history = ColdCallPolicy.remembering("  what is DURATION?  ", in: history)
+        #expect(history == ["Why does duration matter?", "what is DURATION?"])
+        history = ColdCallPolicy.remembering("Define duration.", in: history)
+        history = ColdCallPolicy.remembering("Walk me through duration.", in: history)
+        #expect(history == ["what is DURATION?", "Define duration.", "Walk me through duration."])
+        #expect(ColdCallPolicy.remembering("   ", in: history) == history)
+    }
+
+    @Test func fallbackUsesTheLastNaturalWordingThenTheCard() {
+        var plain = card("c1", dueInDays: 0)
+        #expect(ColdCallPolicy.fallbackQuestion(for: plain) == plain.front)
+        plain.recentQuestions = ["Older wording?", "Newest wording?"]
+        #expect(ColdCallPolicy.fallbackQuestion(for: plain) == "Newest wording?")
+    }
 }

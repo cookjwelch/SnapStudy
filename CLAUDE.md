@@ -130,7 +130,7 @@ Firestore layout:
 
 ```
 users/{uid}/decks/{deckId}   title, createdAt, sourcePageCount
-users/{uid}/cards/{cardId}   deckId, front, back, ease, interval, reps, lapses, dueDate, lastReviewed, flaggedAt?, flagReason?
+users/{uid}/cards/{cardId}   deckId, front, back, ease, interval, reps, lapses, dueDate, lastReviewed, flaggedAt?, flagReason?, recentQuestions? (last 3 Cold Call wordings)
 users/{uid}/reviews/{reviewId} cardId, deckId, rating, date, source (one per rating, for the Stats chart; source is "coldCall" or missing)
 users/{uid}/conceptMaps/current  one ConceptMap document (Labs: Concept Map)
 cardFeedback/{id}               top-level flag reports: uid, deckId, cardId, reason, front, back, createdAt, appVersion (create only)

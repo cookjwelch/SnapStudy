@@ -38,6 +38,8 @@ One line to open with: "SnapStudy turns a photo of your notes into flashcards, t
 
 **Why out loud (say this):** "Psychologists call it the production effect. Saying an answer out loud makes it more memorable than reading it silently, because you remember saying it. The research also says the boost comes from contrast, so SnapStudy mixes silent flashcards with spoken Cold Call instead of making everything spoken. And answering from memory, out loud, is retrieval practice, one of the strongest study techniques we know."
 
+**Never the same question twice (say this, then tap Ask it another way):** "It doesn't just read your flashcards back to you. Each card remembers the last three ways it was asked, and Gemini is told not to reuse them, so you have to recall the idea instead of recognizing the wording. If a question doesn't land, I tap Ask it another way." Grading still checks against the original card, and if Gemini is down it falls back to the last natural wording, so it never stalls.
+
 ## 4. The natural voice, and the static bug
 
 - Gemini text-to-speech, voice "Charon". Questions are fetched ahead of time, feedback is streamed.

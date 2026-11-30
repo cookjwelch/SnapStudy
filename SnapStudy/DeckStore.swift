@@ -219,6 +219,22 @@ final class DeckStore {
         }
     }
 
+    /// Remembers how Cold Call just asked a card, so the next session words it differently.
+    /// The copy in memory changes first, so a rating saved right after keeps the history.
+    func rememberQuestion(_ question: String, for card: Card) {
+        guard let uid, let id = card.id, let index = cards.firstIndex(where: { $0.id == id }) else { return }
+        let history = ColdCallPolicy.remembering(question, in: cards[index].recentQuestions)
+        cards[index].recentQuestions = history
+        let ref = userRef(uid).collection("cards").document(id)
+        Task {
+            do {
+                try await ref.updateData(["recentQuestions": history])
+            } catch {
+                print("😡 ERROR: \(error.localizedDescription) saving the Cold Call wording for card \(id)")
+            }
+        }
+    }
+
     /// Marks a card as flagged and sends a copy of the report to the `cardFeedback`
     /// collection, so the developer can see flags from every tester. Waits for the server.
     func flag(_ card: Card, reason: FlagReason) async throws {

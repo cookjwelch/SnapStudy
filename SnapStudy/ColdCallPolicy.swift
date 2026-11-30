@@ -117,6 +117,30 @@ enum ColdCallPolicy {
         "within", "without", "would",
     ]
 
+    // MARK: Asking each card a new way
+
+    /// How many past wordings each card remembers, so the next session avoids them.
+    static let rememberedQuestions = 3
+    /// "Ask it another way" works at most this many times per card.
+    static let maxRewordsPerCard = 2
+
+    /// Adds the wording just asked to a card's history. Blank text and repeats are
+    /// ignored (a repeat moves to the end), and only the newest few are kept.
+    static func remembering(_ question: String, in history: [String]?) -> [String] {
+        let asked = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        var kept = history ?? []
+        guard !asked.isEmpty else { return kept }
+        kept.removeAll { $0.caseInsensitiveCompare(asked) == .orderedSame }
+        kept.append(asked)
+        return Array(kept.suffix(rememberedQuestions))
+    }
+
+    /// What to ask when Gemini can't reword the card: the last natural wording if
+    /// there is one, otherwise the card exactly as written.
+    static func fallbackQuestion(for card: Card) -> String {
+        card.recentQuestions?.last ?? card.front
+    }
+
     private static func atMostHard(_ rating: Rating) -> Rating {
         rating.rawValue > Rating.hard.rawValue ? .hard : rating
     }
