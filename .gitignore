@@ -1,0 +1,10 @@
+# Firebase config for this project. Each developer adds their own (see README, Setup).
+SnapStudy/GoogleService-Info.plist
+
+# Xcode
+xcuserdata/
+DerivedData/
+*.xcuserstate
+
+# macOS
+.DS_Store
