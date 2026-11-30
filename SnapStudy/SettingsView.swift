@@ -9,8 +9,6 @@ struct SettingsView: View {
     @State private var showDeleteAccount = false
     @AppStorage(AnalyticsService.enabledKey) private var shareUsageData = true
     @AppStorage(LabsKey.conceptMap) private var conceptMapEnabled = false
-    @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
-    @AppStorage(LabsKey.coldCallNaturalVoice) private var naturalVoiceEnabled = false
     @AppStorage(LabsKey.siriAndWidgets) private var siriAndWidgetsEnabled = false
 
     var body: some View {
@@ -46,32 +44,12 @@ struct SettingsView: View {
                         }
                     }
                     #endif
-                    Toggle(isOn: $coldCallEnabled) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Cold Call")
-                            Text("A professor quizzes you out loud and grades your answer.")
-                                .font(theme.text(.footnote))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    if coldCallEnabled {
-                        Toggle(isOn: $naturalVoiceEnabled) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Natural voice (experimental)")
-                                Text("The professor speaks with a natural Gemini voice. Needs Wi-Fi, and falls back to the iPhone voice.")
-                                    .font(theme.text(.footnote))
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
                     #if DEBUG
-                    if coldCallEnabled {
-                        NavigationLink("Grading preview (debug)") {
-                            ColdCallDebugView()
-                        }
-                        NavigationLink("Session (debug)") {
-                            ColdCallDebugLauncher()
-                        }
+                    NavigationLink("Cold Call grading preview (debug)") {
+                        ColdCallDebugView()
+                    }
+                    NavigationLink("Cold Call session (debug)") {
+                        ColdCallDebugLauncher()
                     }
                     #endif
                     Toggle(isOn: $siriAndWidgetsEnabled) {

@@ -5,7 +5,7 @@ import FirebaseAILogic
 enum ColdCallTone: String, CaseIterable, Identifiable {
     case supportive = "Supportive"
     case socratic = "Socratic"
-    case sassy = "Sassy Teacher"
+    case sassy = "Sassy"
 
     var id: String { rawValue }
 
@@ -116,6 +116,55 @@ enum ColdCallGrader {
         throw ColdCallGraderError.unavailable
     }
 
+    /// The rules every spoken wording follows. Grading always checks against the
+    /// card's own answer, so a new wording may change the phrasing, never the question.
+    private static let wordingRules = """
+        - Keep the meaning identical, so the card's answer still fully answers it, and do not reveal the answer.
+        - 25 words or fewer.
+        - Say symbols and formulas in words (for example "the change in price over the change in yield").
+        - If earlier wordings are listed, use clearly different words and sentence structure from all of them.
+        - Each question stands alone. No openers that refer to earlier answers or progress, like "you're doing great".
+        """
+
+    /// The earlier wordings of a card, for the prompt, or nothing for a card never asked.
+    private static func pastWordings(_ wordings: [String]) -> String {
+        guard !wordings.isEmpty else { return "" }
+        return "\n  Earlier wordings, do not reuse: " + wordings.map { "\"\($0)\"" }.joined(separator: " | ")
+    }
+
+    private static let rewordSchema = Schema.object(properties: ["spoken": .string()])
+
+    private struct Reworded: Decodable {
+        let spoken: String
+    }
+
+    /// "Ask it another way": one new wording for one card, different from every
+    /// wording in `avoiding`. Returns nil if Gemini is slow or unavailable.
+    static func reworded(_ card: Card, avoiding: [String], tone: ColdCallTone) async -> String? {
+        let prompt = """
+        A student asked to hear this flashcard question another way. Rewrite it as a question a business school professor would ask out loud during a cold call. Tone: \(tone.promptText).
+        \(wordingRules)
+
+        Flashcard prompt: \(card.front)\(pastWordings(avoiding))
+        """
+        do {
+            let model = AIClient.shared.generativeModel(
+                modelName: CardGenerator.modelName,
+                generationConfig: GenerationConfig(responseMIMEType: "application/json", responseSchema: rewordSchema,
+                                                   thinkingConfig: thinking),
+                requestOptions: RequestOptions(timeout: 10)
+            )
+            let response = try await model.generateContent(prompt)
+            guard let text = response.text else { return nil }
+            let spoken = try JSONDecoder().decode(Reworded.self, from: Data(text.utf8)).spoken
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return spoken.isEmpty ? nil : spoken
+        } catch {
+            print("😡 ERROR: \(error) rewording a cold call question")
+            return nil
+        }
+    }
+
     private static let questionsSchema = Schema.object(properties: [
         "questions": .array(items: .object(properties: [
             "id": .string(),
@@ -135,14 +184,12 @@ enum ColdCallGrader {
     /// ask out loud, keyed by card id. Returns an empty dictionary on failure,
     /// and the session falls back to the raw card fronts.
     static func spokenQuestions(for cards: [Card], tone: ColdCallTone) async -> [String: String] {
-        let list = cards.compactMap { card in card.id.map { "id \($0): \(card.front)" } }
+        let list = cards.compactMap { card in card.id.map { "id \($0): \(card.front)" + pastWordings(card.recentQuestions ?? []) } }
         guard !list.isEmpty else { return [:] }
 
         let prompt = """
         Rewrite each flashcard prompt as a question a business school professor would ask out loud during a cold call. Tone: \(tone.promptText).
-        - Keep the meaning identical and do not reveal the answer.
-        - 25 words or fewer.
-        - Say symbols and formulas in words (for example "the change in price over the change in yield").
+        \(wordingRules)
         Return the same ids.
 
         Flashcard prompts:

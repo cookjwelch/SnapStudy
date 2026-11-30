@@ -67,6 +67,18 @@ final class ColdCallSession: Identifiable {
     private(set) var notice: String?
     /// True after a typed answer or a manual rating. Spoken turns move on by themselves.
     private(set) var isWaitingForNext = false
+    /// True while Gemini writes a new wording for "Ask it another way".
+    private(set) var isRewording = false
+    /// Rewordings used on this card, capped by ColdCallPolicy.maxRewordsPerCard.
+    private(set) var rewordsThisCard = 0
+    /// True while the main question waits for an answer (not during a follow-up).
+    private(set) var isOnMainQuestion = false
+
+    /// "Ask it another way" shows while the main question waits for an answer.
+    var canAskAnotherWay: Bool {
+        guard isOnMainQuestion, !isRewording, rewordsThisCard < ColdCallPolicy.maxRewordsPerCard else { return false }
+        return phase == .listening || phase == .waitingToTalk || phase == .typing
+    }
 
     @ObservationIgnored private let store: DeckStore
     @ObservationIgnored private var ended = false
@@ -75,6 +87,7 @@ final class ColdCallSession: Identifiable {
     /// Set by "Type instead", so the rest of the session is typed too.
     @ObservationIgnored private var typingChosen = false
     @ObservationIgnored private var typingRequested = false
+    @ObservationIgnored private var rewordRequested = false
     @ObservationIgnored private var listenFailures = 0
     @ObservationIgnored private var holdActive = false
     @ObservationIgnored private var answerContinuation: CheckedContinuation<String?, Never>?
@@ -127,7 +140,8 @@ final class ColdCallSession: Identifiable {
         } else {
             spoken = await ColdCallGrader.spokenQuestions(for: queue, tone: tone)
         }
-        let questions = queue.map { card in card.id.flatMap { spoken[$0] } ?? card.front }
+        // A card Gemini couldn't reword is asked its last natural wording, or as written.
+        let questions = queue.map { card in card.id.flatMap { spoken[$0] } ?? ColdCallPolicy.fallbackQuestion(for: card) }
         for (index, card) in queue.enumerated() {
             guard !ended else { break }
             currentIndex = index
@@ -169,9 +183,29 @@ final class ColdCallSession: Identifiable {
         feedback = ""
         shownGrade = nil
         scheduleNote = nil
+        rewordsThisCard = 0
 
+        var question = question
         await ask(question)
-        guard let firstAnswer = await awaitAnswer(), !ended else { return }
+        store.rememberQuestion(question, for: card)
+
+        // "Ask it another way" interrupts the wait for an answer, asks a new
+        // wording, and then waits again. The answer is graded against the card either way.
+        isOnMainQuestion = true
+        var answer: String?
+        while !ended {
+            answer = await awaitAnswer()
+            guard rewordRequested, !ended else { break }
+            rewordRequested = false
+            if let reworded = await reword(card, current: question) {
+                question = reworded
+                turns[slot].question = reworded
+                await ask(reworded)
+                store.rememberQuestion(reworded, for: card)
+            }
+        }
+        isOnMainQuestion = false
+        guard let firstAnswer = answer, !ended else { return }
         turns[slot].transcript = firstAnswer
         var grade = await gradeAnswer(firstAnswer, card: card, question: question, followUp: nil)
         guard !ended else { return }
@@ -210,6 +244,21 @@ final class ColdCallSession: Identifiable {
         // Every answer waits for the student to tap Next, so there is time to read and
         // absorb the feedback. The next question is already being prepared meanwhile.
         await awaitNext()
+    }
+
+    /// One new wording that avoids the current one and the card's saved history.
+    private func reword(_ card: Card, current: String) async -> String? {
+        rewordsThisCard += 1
+        isRewording = true
+        phase = .asking
+        defer { isRewording = false }
+        let history = store.cards.first { $0.id == card.id }?.recentQuestions ?? card.recentQuestions ?? []
+        let avoiding = ColdCallPolicy.remembering(current, in: history)
+        guard let reworded = await ColdCallGrader.reworded(card, avoiding: avoiding, tone: tone), !ended else {
+            notice = "Couldn't reword that one. Give it a try as asked."
+            return nil
+        }
+        return reworded
     }
 
     private func ask(_ text: String) async {
@@ -278,9 +327,11 @@ final class ColdCallSession: Identifiable {
             phase = .listening
             do {
                 let text = try await speech.listen(hints: hints, endsOnSilence: true)
+                if rewordRequested { return nil }
                 if typingRequested { continue }
                 return text
             } catch {
+                if rewordRequested { return nil }
                 noteListenFailure()
             }
         }
@@ -336,7 +387,9 @@ final class ColdCallSession: Identifiable {
             }
             do {
                 let text = try await speech.listen(hints: hints, endsOnSilence: false)
-                if typingRequested {
+                if rewordRequested {
+                    resumeAnswer("")
+                } else if typingRequested {
                     phase = .typing
                 } else if text.isEmpty {
                     notice = "Hold the button down while you talk."
@@ -345,6 +398,10 @@ final class ColdCallSession: Identifiable {
                     resumeAnswer(text)
                 }
             } catch {
+                if rewordRequested {
+                    resumeAnswer("")
+                    return
+                }
                 noteListenFailure()
                 phase = typingThisCard ? .typing : .waitingToTalk
             }
@@ -355,6 +412,18 @@ final class ColdCallSession: Identifiable {
     func endHold() {
         holdActive = false
         speech.finishListening()
+    }
+
+    /// "Ask it another way": stops waiting for this answer so the card can be reworded.
+    func askAnotherWay() {
+        guard canAskAnotherWay else { return }
+        rewordRequested = true
+        if speech.isListening {
+            speech.finishListening()
+        } else {
+            answerContinuation?.resume(returning: nil)
+            answerContinuation = nil
+        }
     }
 
     func typeInstead() {

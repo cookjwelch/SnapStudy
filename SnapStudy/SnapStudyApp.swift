@@ -47,7 +47,6 @@ struct RootView: View {
     @State private var showRoutedConceptMap = false
     @AppStorage(LabsKey.siriAndWidgets) private var siriAndWidgetsEnabled = false
     @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
     @AppStorage(LabsKey.conceptMap) private var conceptMapEnabled = false
     @AppStorage(ThemeChoice.storageKey) private var themeChoice = ThemeChoice.defaultChoice.rawValue
     @Environment(\.colorScheme) private var colorScheme
@@ -160,7 +159,6 @@ struct RootView: View {
                 routedSession = ReviewSession(title: "Practice: \(title)", cards: all.shuffled(), isPractice: true)
             }
         case .coldCall(let deckId):
-            guard ColdCallAccess.isAvailable(labsFlag: coldCallEnabled, voiceOverOn: voiceOverOn) else { return }
             let deck = store.decks.first { $0.id == deckId }
             let cards = deck.map { store.cards(in: $0) } ?? store.cards
             guard !cards.isEmpty else { return }

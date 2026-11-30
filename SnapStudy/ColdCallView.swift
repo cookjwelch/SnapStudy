@@ -15,7 +15,7 @@ struct ColdCallSetupView: View {
     @AppStorage(LabsKey.coldCallTone) private var tone: ColdCallTone = .supportive
     @AppStorage(LabsKey.coldCallHoldToTalk) private var holdToTalk = false
     @AppStorage(LabsKey.coldCallUpdatesSchedule) private var updatesSchedule = true
-    @AppStorage(LabsKey.coldCallNaturalVoice) private var naturalVoice = false
+    @AppStorage(LabsKey.coldCallNaturalVoice) private var naturalVoice = true
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
     @State private var session: ColdCallSession?
     /// The spoken-question rewrite, started as soon as this screen opens.
@@ -46,6 +46,14 @@ struct ColdCallSetupView: View {
                 }
                 .themedRow(.plain)
                 Section {
+                    Toggle(isOn: $naturalVoice) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Natural voice")
+                            Text("A natural Gemini voice. Needs internet, and falls back to the iPhone voice.")
+                                .font(theme.text(.footnote))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                     Toggle("Hold to talk", isOn: $holdToTalk)
                     Toggle("Update my study schedule", isOn: $updatesSchedule)
                 } footer: {
@@ -98,9 +106,6 @@ struct ColdCallView: View {
     let session: ColdCallSession
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
-    @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
-
     var body: some View {
         NavigationStack {
             Group {
@@ -126,13 +131,6 @@ struct ColdCallView: View {
             }
         }
         .task { await session.run() }
-        // Turning the flag off mid-session ends it and keeps the ratings already given.
-        .onChange(of: coldCallEnabled) {
-            if !ColdCallAccess.isAvailable(labsFlag: coldCallEnabled, voiceOverOn: voiceOverOn) {
-                session.end()
-                dismiss()
-            }
-        }
         .onDisappear { session.end() }
     }
 }
@@ -215,6 +213,8 @@ private struct ColdCallTurnStatus: View {
             Text(session.speech.liveTranscript.isEmpty ? "Listening..." : session.speech.liveTranscript)
                 .font(theme.text(.title3))
                 .foregroundStyle(session.speech.liveTranscript.isEmpty ? theme.textMuted : theme.textPrimary)
+        case .asking where session.isRewording:
+            ProgressView("Finding another way to ask...")
         case .grading:
             ProgressView("Thinking...")
         case .feedback:
@@ -261,8 +261,12 @@ private struct ColdCallTurnControls: View {
                                  start: {}, finish: { session.finishAnswer() })
                         .accessibilityFocused(focus, equals: .answer)
                 }
-                Button("Type instead") { session.typeInstead() }
-                    .font(theme.text(.footnote))
+                HStack {
+                    askAnotherWayButton
+                    Spacer()
+                    Button("Type instead") { session.typeInstead() }
+                }
+                .font(theme.text(.footnote))
             case .typing:
                 TextField("Type your answer", text: $typed, axis: .vertical)
                     .themedField()
@@ -277,6 +281,8 @@ private struct ColdCallTurnControls: View {
                 }
                 .themedPrimaryButton()
                 .controlSize(.large)
+                askAnotherWayButton
+                    .font(theme.text(.footnote))
             case .manualRating:
                 HStack {
                     ForEach(Rating.allCases) { rating in
@@ -314,6 +320,19 @@ private struct ColdCallTurnControls: View {
         }
         .sheet(item: $editingCard) { card in
             EditCardSheet(card: card)
+        }
+    }
+
+    /// One tap asks the same card in new words. Hidden once the card's rewordings are used up.
+    @ViewBuilder private var askAnotherWayButton: some View {
+        if session.canAskAnotherWay {
+            Button {
+                session.askAnotherWay()
+            } label: {
+                Label("Ask it another way", systemImage: "arrow.triangle.2.circlepath")
+            }
+            .accessibilityLabel("Ask it another way")
+            .accessibilityHint("The professor asks the same question in different words.")
         }
     }
 
@@ -494,7 +513,7 @@ extension ColdCallSession {
         let length = defaults.object(forKey: LabsKey.coldCallLength) as? Int ?? 8
         let tone = defaults.string(forKey: LabsKey.coldCallTone).flatMap(ColdCallTone.init(rawValue:)) ?? .supportive
         let updatesSchedule = defaults.object(forKey: LabsKey.coldCallUpdatesSchedule) as? Bool ?? true
-        let naturalVoice = defaults.bool(forKey: LabsKey.coldCallNaturalVoice)
+        let naturalVoice = ColdCallAccess.naturalVoice(stored: defaults.object(forKey: LabsKey.coldCallNaturalVoice) as? Bool)
         return ColdCallSession(title: title, cards: cards, length: length, tone: tone,
                                // VoiceOver users answer with a double tap, so VoiceOver isn't recorded.
                                holdToTalk: defaults.bool(forKey: LabsKey.coldCallHoldToTalk) || UIAccessibility.isVoiceOverRunning,

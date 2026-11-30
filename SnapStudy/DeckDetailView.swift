@@ -10,8 +10,6 @@ struct DeckDetailView: View {
     @State private var deleteError: String?
     @State private var showColdCall = false
     @State private var flaggingCard: Card?
-    @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.theme) private var theme
 
@@ -69,8 +67,8 @@ struct DeckDetailView: View {
                 .disabled(cards.isEmpty)
                 .themedRow(.clear)
 
-                // Labs: a professor quizzes you out loud on this deck.
-                if ColdCallAccess.isAvailable(labsFlag: coldCallEnabled, voiceOverOn: voiceOverOn) {
+                // Cold Call: a professor quizzes you out loud on this deck.
+                Group {
                     Button {
                         showColdCall = true
                     } label: {
