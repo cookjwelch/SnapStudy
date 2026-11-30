@@ -56,7 +56,6 @@ enum CardGenerator {
         AIClient.shared.generativeModel(
             modelName: name,
             generationConfig: GenerationConfig(
-                temperature: 0.4,
                 responseMIMEType: "application/json",
                 responseSchema: schema
             ),

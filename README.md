@@ -49,6 +49,8 @@ A professor quizzes you out loud. Each question is read in a natural Gemini voic
 - **The boost comes from contrast.** When everything is said aloud, most of the advantage disappears. That's why SnapStudy pairs silent flashcard review with spoken Cold Call sessions instead of making everything spoken.
 - **Reading aloud helps memory more than understanding** (a 2024 study). The bigger lever is what Cold Call actually asks for: recalling the answer from memory and saying it. Retrieval practice is one of the strongest study techniques known, and a 2025 review found that answering out loud is especially helpful for demanding material, while answering silently is quicker but less thorough.
 
+**A new question every time.** Cold Call doesn't just read your flashcards back to you. At the start of each session, Gemini rewrites every question the way a professor would ask it out loud, so the same card comes out worded differently each time. You can't get by on recognizing familiar wording; you have to recall the idea itself. The meaning never changes, the answer is never given away, and your answer is still graded against the original card. If the rewrite is slow or fails, Cold Call reads the card exactly as written, so a session never stalls.
+
 <!-- Add links to the Waterloo production-effect research, the 2024 reading-aloud study and the 2025 retrieval practice review -->
 
 ### Accessibility by design
