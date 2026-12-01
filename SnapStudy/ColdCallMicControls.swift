@@ -34,7 +34,7 @@ struct ListenButton: View {
         if holdToTalk {
             Label(isListening ? "Listening... let go when done" : "Hold to talk", systemImage: "mic.fill")
                 .font(theme.text(.headline))
-                .foregroundStyle(.white)
+                .foregroundStyle(theme.isIndexCard && !isListening ? theme.textOnHeader : .white)
                 .frame(maxWidth: .infinity)
                 .padding()
                 .background(isListening ? theme.again.background : theme.primary, in: .capsule)
@@ -62,9 +62,10 @@ struct ListenButton: View {
                 } label: {
                     micLabel
                         .padding(.vertical, 14)
-                        .foregroundStyle(.white)
-                        .background(isListening ? theme.again.background : theme.primary,
-                                    in: .rect(cornerRadius: theme.buttonRadius))
+                        .foregroundStyle(theme.isIndexCard ? theme.textOnHeader : .white)
+                        // Index Card: a big white "I'm done" pill with blue text on the blue screen.
+                        .background(theme.isIndexCard ? theme.primary : (isListening ? theme.again.background : theme.primary),
+                                    in: .rect(cornerRadius: theme.isIndexCard ? 100 : theme.buttonRadius))
                 }
                 .buttonStyle(.plain)
             }

@@ -162,6 +162,11 @@ struct AppearanceSection: View {
 struct ThemeSwatch: View {
     let theme: Theme
 
+    /// Classic's colors are the accent color, which takes on the current look's tint.
+    /// The swatch reads the app's own accent color so Classic always shows as itself.
+    private var brand: Color { theme.isClassic ? Color("AccentColor") : theme.primary }
+    private var bar: Color { theme.isClassic ? Color("AccentColor") : theme.accent }
+
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 6)
@@ -169,14 +174,14 @@ struct ThemeSwatch: View {
             VStack(spacing: 3) {
                 VStack(spacing: 0) {
                     Rectangle()
-                        .fill(theme.accent)
+                        .fill(bar)
                         .frame(height: 2)
                     Rectangle()
                         .fill(theme.surface)
                 }
                 .clipShape(.rect(cornerRadius: 2))
                 RoundedRectangle(cornerRadius: 2)
-                    .fill(theme.primary)
+                    .fill(brand)
                     .frame(height: 5)
             }
             .padding(4)

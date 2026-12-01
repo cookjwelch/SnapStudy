@@ -68,6 +68,7 @@ SnapStudy/
   Views/ThemeComponents.swift     ThemedCard, ThemedHeader, ThemedSectionLabel, rating and primary button styles
   Views/IndexCardComponents.swift RuledCard, SpeechCard (icon tail), DeckCard, HeaderBand, pill and scan buttons, with previews
   Services/RuledLayout.swift      Ruled-line math so answer text sits on the rules (pure, tested)
+  Views/IndexCardScreenParts.swift Index Card home band and due card, review card face, Cold Call top bar
   Models/ConceptMap.swift         ConceptNode, ConceptLink, ConceptMap (Phase A)
   Services/ForceLayout.swift      Hand-written force-directed graph layout (pure, tested)
   Services/ConceptMapBuilder.swift Two Gemini passes: concepts per deck, then merges and links

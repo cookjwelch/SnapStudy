@@ -228,6 +228,8 @@ struct DeckCard: View {
                 .frame(height: 3)
                 .padding(.top, 12)
             HStack(alignment: .center, spacing: 12) {
+                // The title takes all the room the badge doesn't need, so it only
+                // wraps when it really is too long for one line.
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title)
                         .font(theme.text(.headline, weight: .bold))
@@ -236,19 +238,23 @@ struct DeckCard: View {
                         .font(theme.text(.subheadline))
                         .foregroundStyle(theme.textMuted)
                 }
-                Spacer(minLength: 8)
-                if dueCount > 0 {
-                    Text("\(dueCount) due")
-                        .font(theme.text(.subheadline, weight: .bold))
-                        .foregroundStyle(theme.highlight.foreground)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(theme.tint, in: .capsule)
-                } else {
-                    Label("Done", systemImage: "checkmark.circle.fill")
-                        .font(theme.text(.subheadline, weight: .bold))
-                        .foregroundStyle(theme.success)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .layoutPriority(1)
+                Group {
+                    if dueCount > 0 {
+                        Text("\(dueCount) due")
+                            .font(theme.text(.subheadline, weight: .bold))
+                            .foregroundStyle(theme.highlight.foreground)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(theme.tint, in: .capsule)
+                    } else {
+                        Label("Done", systemImage: "checkmark.circle.fill")
+                            .font(theme.text(.subheadline, weight: .bold))
+                            .foregroundStyle(theme.success)
+                    }
                 }
+                .fixedSize()
             }
             .padding(.horizontal, 18)
             .padding(.top, 12)

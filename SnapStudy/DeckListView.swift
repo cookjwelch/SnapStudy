@@ -44,9 +44,16 @@ struct DeckListView: View {
                     // At the largest text sizes the band would fill the screen, so it
                     // scrolls with the list instead of staying pinned on top.
                     Section {
-                        HeightsDueBand(count: store.dueCards().count, onStart: startReview)
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
+                        Group {
+                            if theme.isIndexCard {
+                                IndexCardDueBand(count: store.dueCards().count, canColdCall: !store.cards.isEmpty,
+                                                 onStart: startReview, onColdCall: { showHomeColdCall = true })
+                            } else {
+                                HeightsDueBand(count: store.dueCards().count, onStart: startReview)
+                            }
+                        }
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
                     }
                 }
 
@@ -60,8 +67,8 @@ struct DeckListView: View {
                 }
 
                 // Cold Call straight from home, a couple of swipes after launch. Due cards
-                // come first, then the weakest ones.
-                if !store.cards.isEmpty {
+                // come first, then the weakest ones. Index Card has it in the due card instead.
+                if !store.cards.isEmpty && !theme.isIndexCard {
                     Section {
                         Button {
                             showHomeColdCall = true
@@ -87,33 +94,68 @@ struct DeckListView: View {
                             .themedRow()
                     }
                     ForEach(store.decks) { deck in
-                        NavigationLink(value: deck) {
-                            DeckRow(
-                                deck: deck,
-                                total: store.cards(in: deck).count,
-                                due: store.dueCards(in: deck).count
-                            )
+                        if theme.isIndexCard {
+                            // Each deck is a small card stack, with no chevron.
+                            NavigationLink(value: deck) {
+                                DeckCard(title: deck.title, cardCount: store.cards(in: deck).count,
+                                         dueCount: store.dueCards(in: deck).count)
+                            }
+                            .navigationLinkIndicatorVisibility(.hidden)
+                            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                            .themedRow(.clear)
+                        } else {
+                            NavigationLink(value: deck) {
+                                DeckRow(
+                                    deck: deck,
+                                    total: store.cards(in: deck).count,
+                                    due: store.dueCards(in: deck).count
+                                )
+                            }
+                            .themedRow()
                         }
-                        .themedRow()
                     }
                 } header: {
                     // A heading, so the VoiceOver rotor can jump straight to the decks.
-                    Text("Decks").accessibilityAddTraits(.isHeader)
+                    if theme.isIndexCard {
+                        IndexCardLabel("YOUR DECKS")
+                    } else {
+                        Text("Decks").accessibilityAddTraits(.isHeader)
+                    }
                 }
             }
             .themedListBackground()
+            // Room at the bottom so the Scan button never covers the last deck's badge.
+            .contentMargins(.bottom, theme.isIndexCard ? 96 : 0, for: .scrollContent)
+            // Index Card: the floating Scan button replaces the + in the toolbar.
+            .overlay(alignment: .bottomTrailing) {
+                if theme.isIndexCard {
+                    ScanButton { showNewDeck = true }
+                        .padding(20)
+                }
+            }
             .modifier(HeightsHomeBand(count: store.dueCards().count, onStart: startReview,
                                       pinned: !dynamicTypeSize.isAccessibilitySize))
-            .navigationTitle("SnapStudy")
+            .modifier(IndexCardHomeBand(count: store.dueCards().count, canColdCall: !store.cards.isEmpty,
+                                        onStart: startReview, onColdCall: { showHomeColdCall = true },
+                                        pinned: !dynamicTypeSize.isAccessibilitySize))
+            // Index Card shows "Today" in the band, so the bar's own title stays hidden.
+            // It is still the back button's label on the deck screen.
+            .navigationTitle(theme.isIndexCard ? "Today" : "SnapStudy")
             .navigationDestination(for: Deck.self) { deck in
                 DeckDetailView(deck: deck)
             }
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        showNewDeck = true
-                    } label: {
-                        Label("New Deck", systemImage: "plus")
+                if theme.isIndexCard {
+                    ToolbarItem(placement: .principal) {
+                        Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
+                    }
+                } else {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            showNewDeck = true
+                        } label: {
+                            Label("New Deck", systemImage: "plus")
+                        }
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
@@ -298,7 +340,7 @@ struct HeightsHomeBand: ViewModifier {
     @Environment(\.theme) private var theme
 
     func body(content: Content) -> some View {
-        if theme.isClassic {
+        if !theme.isHeights {
             content
         } else {
             content

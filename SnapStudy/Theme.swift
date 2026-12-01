@@ -13,19 +13,19 @@ struct Theme: Equatable {
     let headerBackground: Color // top band on main screens
 
     // Brand
-    let primary: Color          // main actions
-    let primaryPressed: Color
-    let accent: Color           // decorative gold: rules, bars, highlights
+    var primary: Color          // main actions
+    var primaryPressed: Color
+    var accent: Color           // decorative gold: rules, bars, highlights
     let accentOnPrimary: Color  // gold that reads on the header
 
     // Text
-    let textPrimary: Color
-    let textSecondary: Color
-    let textMuted: Color
-    let textOnHeader: Color
+    var textPrimary: Color
+    var textSecondary: Color
+    var textMuted: Color
+    var textOnHeader: Color
     let textAccent: Color       // labels and links in the brand color
     let error: Color            // error messages
-    let dueText: Color          // "Due now" on a card row
+    var dueText: Color          // "Due now" on a card row
 
     /// Light gold with maroon text: due pills and the gold buttons.
     let highlight: ColorPair
@@ -59,6 +59,25 @@ struct Theme: Equatable {
 
     var isClassic: Bool { variant == .classic }
     var isIndexCard: Bool { variant == .indexCardLight || variant == .indexCardNight }
+    var isHeights: Bool { variant == .heightsLight || variant == .heightsNight }
+
+    /// For screens drawn on the brand blue itself, like Index Card's Cold Call: text and
+    /// decorations turn white, and main buttons become white pills with blue text.
+    /// Cards placed on that screen keep using the normal theme.
+    func onBrand() -> Theme {
+        var theme = self
+        let white = textOnHeader
+        theme.textPrimary = white
+        theme.textSecondary = white
+        theme.textMuted = white.opacity(0.9)
+        theme.dueText = white
+        theme.accent = white
+        theme.primary = white
+        theme.primaryPressed = white.opacity(0.85)
+        // The bright button blue reads on the white pill in both light and dark mode.
+        theme.textOnHeader = primary
+        return theme
+    }
 
     /// The color for a card stage on the deck detail tiles.
     func color(for stage: Card.Stage) -> Color {

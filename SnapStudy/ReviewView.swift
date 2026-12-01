@@ -152,7 +152,8 @@ struct ReviewView: View {
         .animation(.easeInOut(duration: 0.2), value: showAnswer)
     }
 
-    /// The Heights look: maroon header band, ivory page, the card with its gold bar.
+    /// The Heights and Index Card looks: a header band in the brand color, the page
+    /// color behind, and the themed card.
     private var heightsBody: some View {
         VStack(spacing: 0) {
             HeightsReviewHeader(
@@ -186,7 +187,10 @@ struct ReviewView: View {
                 FlashcardView(card: card, showAnswer: $showAnswer)
                     .id(card.id)
                     .overlay(alignment: .topTrailing) { cornerButtons(for: card) }
-                    .overlay { HeightsShimmer(trigger: shimmerCount) }
+                    .overlay {
+                        // The gold glint belongs to Heights' gold bar.
+                        if theme.isHeights { HeightsShimmer(trigger: shimmerCount) }
+                    }
 
                 Spacer(minLength: 0)
 
@@ -209,9 +213,17 @@ struct ReviewView: View {
                         }
                         .themedPrimaryButton()
                     }
-                    Text(session.isPractice ? "Keep climbing" : "Keep climbing · \(store.dueCards().count) due today")
-                        .font(theme.display(15, relativeTo: .subheadline, weight: .italic))
-                        .foregroundStyle(theme.textMuted)
+                    if theme.isIndexCard {
+                        if !session.isPractice {
+                            Text("\(store.dueCards().count) due today")
+                                .font(theme.text(.subheadline))
+                                .foregroundStyle(theme.textMuted)
+                        }
+                    } else {
+                        Text(session.isPractice ? "Keep climbing" : "Keep climbing · \(store.dueCards().count) due today")
+                            .font(theme.display(15, relativeTo: .subheadline, weight: .italic))
+                            .foregroundStyle(theme.textMuted)
+                    }
                 }
             } else if didLoad {
                 HeightsSessionComplete(
@@ -422,6 +434,8 @@ struct FlashcardView: View {
             } else {
                 face(label: "QUESTION", text: card.front)
             }
+        } else if theme.isIndexCard {
+            IndexCardFace(card: card, showsAnswer: showingAnswer)
         } else {
             HeightsCardFace(card: card, showsAnswer: showingAnswer)
         }

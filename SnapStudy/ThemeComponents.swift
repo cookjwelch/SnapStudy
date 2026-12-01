@@ -173,6 +173,8 @@ private struct PrimaryButtonModifier: ViewModifier {
     func body(content: Content) -> some View {
         if theme.isClassic {
             content.buttonStyle(.borderedProminent).font(.app(.body))
+        } else if theme.isIndexCard {
+            content.buttonStyle(IndexCardPillButtonStyle(kind: .primary, theme: theme))
         } else {
             content.buttonStyle(ThemedPrimaryButtonStyle(theme: theme))
         }
@@ -185,6 +187,8 @@ private struct SecondaryButtonModifier: ViewModifier {
     func body(content: Content) -> some View {
         if theme.isClassic {
             content.buttonStyle(.bordered).font(.app(.body))
+        } else if theme.isIndexCard {
+            content.buttonStyle(IndexCardPillButtonStyle(kind: .secondary, theme: theme))
         } else {
             content.buttonStyle(ThemedSecondaryButtonStyle(theme: theme))
         }

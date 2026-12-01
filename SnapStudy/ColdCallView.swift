@@ -163,30 +163,80 @@ private struct ColdCallTurnView: View {
     }
 
     var body: some View {
+        if theme.isIndexCard {
+            // Index Card draws the whole screen on the brand blue, so everything on it
+            // uses the on-brand theme (white text, white pills). The speech card and the
+            // answer field keep the normal theme.
+            content
+                .environment(\.theme, theme.onBrand())
+                .tint(theme.onBrand().textPrimary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(theme.headerBackground.ignoresSafeArea())
+        } else {
+            content
+        }
+    }
+
+    /// The colors for things drawn straight on the screen. On Index Card's blue screen
+    /// that's the on-brand theme, since this view's own `theme` is the normal one.
+    private var screenTheme: Theme {
+        theme.isIndexCard ? theme.onBrand() : theme
+    }
+
+    /// The professor's question: plain text, or a speech bubble card in Index Card.
+    @ViewBuilder
+    private var question: some View {
+        if theme.isIndexCard {
+            SpeechCard {
+                IndexCardLabel("PROFESSOR ASKS", kind: .question)
+                Text(session.prompt)
+                    .font(theme.display(22, relativeTo: .title2, weight: .bold))
+                    .foregroundStyle(theme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+            } ruled: {
+                Color.clear.frame(height: 6)
+            }
+            .environment(\.theme, theme)
+        } else {
+            Text(session.prompt)
+                .font(theme.display(24, relativeTo: .title2, classic: .app(.title2, weight: .semibold)))
+                .foregroundStyle(theme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    private var content: some View {
         VStack(spacing: 20) {
-            ProgressDots(total: session.queue.count, current: session.currentIndex)
+            if theme.isIndexCard {
+                IndexCardColdCallTopBar(total: session.queue.count, current: session.currentIndex, tone: session.tone)
+            } else {
+                ProgressDots(total: session.queue.count, current: session.currentIndex)
+            }
 
             if session.phase == .preparing {
                 Spacer()
-                ProgressView("Getting your questions ready...")
+                if theme.isIndexCard {
+                    ProgressView("Getting your questions ready...")
+                        .foregroundStyle(screenTheme.textPrimary)
+                        .tint(screenTheme.textPrimary)
+                } else {
+                    ProgressView("Getting your questions ready...")
+                }
                 Spacer()
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        Text(session.prompt)
-                            .font(theme.display(24, relativeTo: .title2, classic: .app(.title2, weight: .semibold)))
-                            .foregroundStyle(theme.textPrimary)
-                            .accessibilityAddTraits(.isHeader)
+                        question
                         ColdCallTurnStatus(session: session, focus: $focus)
                         if let notice = session.notice {
                             Label(notice, systemImage: "info.circle")
                                 .font(theme.text(.footnote))
-                                .foregroundStyle(theme.dueText)
+                                .foregroundStyle(screenTheme.dueText)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                ColdCallTurnControls(session: session, focus: $focus)
+                ColdCallTurnControls(session: session, focus: $focus, fieldTheme: theme)
             }
         }
         .padding()
@@ -209,6 +259,9 @@ private struct ColdCallTurnStatus: View {
     var body: some View {
         switch session.phase {
         case .listening:
+            if theme.isIndexCard {
+                IndexCardLabel("YOU'RE SAYING")
+            }
             LevelMeter(level: session.speech.level)
             Text(session.speech.liveTranscript.isEmpty ? "Listening..." : session.speech.liveTranscript)
                 .font(theme.text(.title3))
@@ -216,13 +269,21 @@ private struct ColdCallTurnStatus: View {
         case .asking where session.isRewording:
             ProgressView("Finding another way to ask...")
         case .grading:
-            ProgressView("Thinking...")
+            if theme.isIndexCard {
+                // White on the blue screen, where the default gray is hard to read.
+                ProgressView("Thinking...")
+                    .foregroundStyle(theme.textPrimary)
+                    .tint(theme.textPrimary)
+            } else {
+                ProgressView("Thinking...")
+            }
         case .feedback:
             if let grade = session.shownGrade {
                 VerdictChip(verdict: grade.verdict)
             }
             Text(session.feedback)
                 .font(theme.text(.title3))
+                .foregroundStyle(theme.textPrimary)
             if let note = session.scheduleNote {
                 ScheduleBadge(note: note)
                     .accessibilityFocused(focus, equals: .badge)
@@ -230,6 +291,7 @@ private struct ColdCallTurnStatus: View {
         case .manualRating:
             Text("Couldn't grade that one. How did you do?")
                 .font(theme.text(.title3))
+                .foregroundStyle(theme.textPrimary)
             if let card = session.turns.last?.card {
                 Text("Answer: \(card.back)")
                     .foregroundStyle(theme.textMuted)
@@ -244,6 +306,9 @@ private struct ColdCallTurnStatus: View {
 private struct ColdCallTurnControls: View {
     let session: ColdCallSession
     var focus: AccessibilityFocusState<ColdCallFocus?>.Binding
+    /// The theme for the answer field. On Index Card's blue screen it stays the normal
+    /// white field with dark text.
+    var fieldTheme: Theme?
     @State private var typed = ""
     @State private var editingCard: Card?
     @Environment(\.theme) private var theme
@@ -260,6 +325,11 @@ private struct ColdCallTurnControls: View {
                     ListenButton(holdToTalk: false, isListening: true,
                                  start: {}, finish: { session.finishAnswer() })
                         .accessibilityFocused(focus, equals: .answer)
+                    if theme.isIndexCard {
+                        Text("Or pause for 2 seconds.")
+                            .font(theme.text(.footnote))
+                            .foregroundStyle(theme.textMuted)
+                    }
                 }
                 HStack {
                     askAnotherWayButton
@@ -270,6 +340,7 @@ private struct ColdCallTurnControls: View {
             case .typing:
                 TextField("Type your answer", text: $typed, axis: .vertical)
                     .themedField()
+                    .environment(\.theme, fieldTheme ?? theme)
                     .lineLimit(2...5)
                     .accessibilityLabel("Your answer")
                     .accessibilityFocused(focus, equals: .typing)
