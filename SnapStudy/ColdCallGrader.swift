@@ -66,6 +66,16 @@ enum ColdCallGrader {
     /// That makes both calls noticeably faster.
     private static let thinking = ThinkingConfig(thinkingLevel: .low)
 
+    /// Grading one answer and rewording questions are short, simple jobs, so Cold Call
+    /// asks the faster lite model first and keeps the bigger model as the backup. The
+    /// bigger model kept running past its time limit here, which left students waiting
+    /// 15 seconds or more. Card generation still starts with the bigger model.
+    static let fastModel = CardGenerator.backupModelName
+    private static let gradingModels: [(name: String, timeout: TimeInterval)] = [
+        (fastModel, 10),
+        (CardGenerator.modelName, 15),
+    ]
+
     private static let schema = Schema.object(properties: [
         "verdict": .enumeration(values: ColdCallVerdict.allCases.map(\.rawValue)),
         "rating": .enumeration(values: ["again", "hard", "good", "easy"]),
@@ -106,13 +116,13 @@ enum ColdCallGrader {
 
         try await UsageLimiter.consume(.coldCallGrade)
 
-        for modelName in [CardGenerator.modelName, CardGenerator.backupModelName] {
+        for (modelName, timeout) in gradingModels {
             do {
                 let model = AIClient.shared.generativeModel(
                     modelName: modelName,
                     generationConfig: GenerationConfig(responseMIMEType: "application/json", responseSchema: schema,
                                                        thinkingConfig: thinking),
-                    requestOptions: RequestOptions(timeout: 15)
+                    requestOptions: RequestOptions(timeout: timeout)
                 )
                 let response = try await model.generateContent(prompt)
                 guard let text = response.text else { continue }
@@ -160,7 +170,7 @@ enum ColdCallGrader {
         """
         do {
             let model = AIClient.shared.generativeModel(
-                modelName: CardGenerator.modelName,
+                modelName: fastModel,
                 generationConfig: GenerationConfig(responseMIMEType: "application/json", responseSchema: rewordSchema,
                                                    thinkingConfig: thinking),
                 requestOptions: RequestOptions(timeout: 10)
@@ -207,8 +217,8 @@ enum ColdCallGrader {
         \(list.joined(separator: "\n"))
         """
 
-        // Only the main model with a short timeout: if it is slow, the raw card fronts are fine.
-        for modelName in [CardGenerator.modelName] {
+        // Only the fast model with a short timeout: if it is slow, the saved wordings are fine.
+        for modelName in [fastModel] {
             do {
                 let model = AIClient.shared.generativeModel(
                     modelName: modelName,
