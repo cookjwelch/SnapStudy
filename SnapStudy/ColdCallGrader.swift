@@ -145,7 +145,13 @@ enum ColdCallGrader {
         - Say symbols and formulas in words (for example "the change in price over the change in yield").
         - If earlier wordings are listed, use clearly different words and sentence structure from all of them.
         - Each question stands alone. No openers that refer to earlier answers or progress, like "you're doing great".
+        - Never add facts, examples, formulas, numbers or hints that aren't in the flashcard prompt, and never use words from the secret answer. Any attitude goes in the framing only (a short opener or aside), never in a clue.
         """
+
+    /// The card's answer, for the prompt, so the AI knows exactly what not to give away.
+    private static func secretAnswer(_ card: Card) -> String {
+        "\n  Secret answer, never say it or hint at it: \(card.back)"
+    }
 
     /// The earlier wordings of a card, for the prompt, or nothing for a card never asked.
     private static func pastWordings(_ wordings: [String]) -> String {
@@ -162,28 +168,36 @@ enum ColdCallGrader {
     /// "Ask it another way": one new wording for one card, different from every
     /// wording in `avoiding`. Returns nil if Gemini is slow or unavailable.
     static func reworded(_ card: Card, avoiding: [String], tone: ColdCallTone) async -> String? {
-        let prompt = """
-        A student asked to hear this flashcard question another way. Rewrite it as a question a business school professor would ask out loud during a cold call. Tone: \(tone.promptText).
-        \(wordingRules)
+        var avoiding = avoiding
+        // Two tries: a wording that gives the answer away is thrown out and asked for again.
+        for _ in 0..<2 {
+            let prompt = """
+            A student asked to hear this flashcard question another way. Rewrite it as a question a business school professor would ask out loud during a cold call. Tone: \(tone.promptText).
+            \(wordingRules)
 
-        Flashcard prompt: \(card.front)\(pastWordings(avoiding))
-        """
-        do {
-            let model = AIClient.shared.generativeModel(
-                modelName: fastModel,
-                generationConfig: GenerationConfig(responseMIMEType: "application/json", responseSchema: rewordSchema,
-                                                   thinkingConfig: thinking),
-                requestOptions: RequestOptions(timeout: 10)
-            )
-            let response = try await model.generateContent(prompt)
-            guard let text = response.text else { return nil }
-            let spoken = try JSONDecoder().decode(Reworded.self, from: Data(text.utf8)).spoken
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            return spoken.isEmpty ? nil : spoken
-        } catch {
-            print("😡 ERROR: \(error) rewording a cold call question")
-            return nil
+            Flashcard prompt: \(card.front)\(secretAnswer(card))\(pastWordings(avoiding))
+            """
+            do {
+                let model = AIClient.shared.generativeModel(
+                    modelName: fastModel,
+                    generationConfig: GenerationConfig(responseMIMEType: "application/json", responseSchema: rewordSchema,
+                                                       thinkingConfig: thinking),
+                    requestOptions: RequestOptions(timeout: 10)
+                )
+                let response = try await model.generateContent(prompt)
+                guard let text = response.text else { return nil }
+                let spoken = try JSONDecoder().decode(Reworded.self, from: Data(text.utf8)).spoken
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !spoken.isEmpty else { return nil }
+                if !ColdCallPolicy.leaksAnswer(spoken, question: card.front, answer: card.back) { return spoken }
+                print("😡 ERROR: a reworded question hinted at the answer, asking again")
+                avoiding.append(spoken)
+            } catch {
+                print("😡 ERROR: \(error) rewording a cold call question")
+                return nil
+            }
         }
+        return nil
     }
 
     private static let questionsSchema = Schema.object(properties: [
@@ -205,7 +219,9 @@ enum ColdCallGrader {
     /// ask out loud, keyed by card id. Returns an empty dictionary on failure,
     /// and the session falls back to the raw card fronts.
     static func spokenQuestions(for cards: [Card], tone: ColdCallTone) async -> [String: String] {
-        let list = cards.compactMap { card in card.id.map { "id \($0): \(card.front)" + pastWordings(card.recentQuestions ?? []) } }
+        let list = cards.compactMap { card in
+            card.id.map { "id \($0): \(card.front)" + secretAnswer(card) + pastWordings(card.recentQuestions ?? []) }
+        }
         guard !list.isEmpty else { return [:] }
 
         let prompt = """
@@ -229,9 +245,32 @@ enum ColdCallGrader {
                 let response = try await model.generateContent(prompt)
                 guard let text = response.text else { continue }
                 let result = try JSONDecoder().decode(SpokenQuestions.self, from: Data(text.utf8))
+                let cardsById = Dictionary(cards.compactMap { card in card.id.map { ($0, card) } },
+                                           uniquingKeysWith: { first, _ in first })
                 var questions: [String: String] = [:]
+                var leaked: [(card: Card, wording: String)] = []
                 for item in result.questions where !item.spoken.trimmingCharacters(in: .whitespaces).isEmpty {
+                    // A wording that gives the answer away is set aside for another try.
+                    if let card = cardsById[item.id],
+                       ColdCallPolicy.leaksAnswer(item.spoken, question: card.front, answer: card.back) {
+                        print("😡 ERROR: a rewritten question hinted at the answer, rewording that card again")
+                        leaked.append((card, item.spoken))
+                        continue
+                    }
                     questions[item.id] = item.spoken
+                }
+                // Each one gets its own rewording, all at once. If that also fails, the card
+                // is asked its last safe wording, or as written.
+                await withTaskGroup(of: (String, String?).self) { group in
+                    for (card, wording) in leaked {
+                        guard let id = card.id else { continue }
+                        group.addTask {
+                            (id, await reworded(card, avoiding: (card.recentQuestions ?? []) + [wording], tone: tone))
+                        }
+                    }
+                    for await (id, wording) in group {
+                        if let wording { questions[id] = wording }
+                    }
                 }
                 return questions
             } catch {

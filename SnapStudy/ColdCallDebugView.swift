@@ -127,6 +127,15 @@ struct ColdCallDebugView: View {
                 }
             }
             .disabled(isCheckingVoice)
+            // Feedback is streamed, unlike the whole clips above. Uses 3 voice requests.
+            Button("Check streamed endings") {
+                Task {
+                    isCheckingVoice = true
+                    voiceCheck = await NaturalSpeechIO.streamEdgeCheck()
+                    isCheckingVoice = false
+                }
+            }
+            .disabled(isCheckingVoice)
             if let voiceCheck {
                 Text(voiceCheck)
                     .font(.footnote)

@@ -1,6 +1,7 @@
 import AVFoundation
 import FirebaseAILogic
 import Observation
+import Synchronization
 
 /// Labs (experimental): the professor speaks with a natural Gemini voice.
 ///
@@ -73,8 +74,21 @@ final class NaturalSpeechIO: SpeechIO {
         let sampleRate: Double
     }
 
+    /// When the voice model last said its rate limit was reached, shared by every session.
+    /// Set from background fetches too, so it is guarded by a lock.
+    nonisolated private static let quotaHitAt = Mutex<Date?>(nil)
+
+    /// Records a quota error, so the iPhone voice reads the next lines right away
+    /// instead of trying the natural voice (twice) for every line.
+    nonisolated private static func noteError(_ error: Error) {
+        guard SpeechAudio.isQuotaExceeded(String(describing: error)) else { return }
+        print("😡 ERROR: the natural voice reached its rate limit, using the iPhone voice for a minute")
+        quotaHitAt.withLock { $0 = .now }
+    }
+
     private var useSystemVoice: Bool {
         !playerReady || failures >= Self.failuresBeforeGivingUp
+            || SpeechAudio.stillOverQuota(since: Self.quotaHitAt.withLock { $0 })
     }
 
     // MARK: Session
@@ -150,8 +164,10 @@ final class NaturalSpeechIO: SpeechIO {
         // Lines that weren't prefetched (feedback and follow-ups) are streamed, so they
         // start as soon as the first audio arrives.
         if await stream(text) { return true }
-        // Streaming didn't work, so try one whole-line request.
+        // Streaming didn't work, so try one whole-line request, unless the rate limit
+        // was the reason (another request would only fail too).
         guard !stopRequested else { return true }
+        guard !useSystemVoice else { return false }
         let model = model
         let fetch = Task { await Self.fetchWhole(text, with: model) }
         fetchTask = fetch
@@ -195,6 +211,7 @@ final class NaturalSpeechIO: SpeechIO {
                 }
             } catch {
                 print("😡 ERROR: \(error) streaming natural voice audio")
+                Self.noteError(error)
                 // Keep whatever already played. With no audio at all, the iPhone voice takes over.
                 if assembler == nil { return false }
             }
@@ -308,6 +325,7 @@ final class NaturalSpeechIO: SpeechIO {
             return SpokenAudio(data: audio.data, sampleRate: sampleRate(from: audio.mimeType))
         } catch {
             print("😡 ERROR: \(error) prefetching natural voice audio")
+            noteError(error)
             return nil
         }
     }
@@ -447,6 +465,74 @@ extension NaturalSpeechIO {
             """)
         }
         return report.joined(separator: "\n")
+    }
+
+    /// Debug check: streams three teacher responses exactly the way Cold Call plays
+    /// feedback (pieces through StreamAssembler, then its cleaned ending), and reports
+    /// how each one ends, raw and as played. Static shows up as a loud slice after a
+    /// quiet one near the end of "played end". Uses 3 voice requests.
+    static func streamEdgeCheck() async -> String {
+        let lines = [
+            "Spot on. You nailed the key idea.",
+            "Not quite. The key idea is that a dollar today is worth more than a dollar tomorrow.",
+            "No problem. The answer is: current assets minus current liabilities.",
+        ]
+        let voice = AIClient.shared.generativeModel(
+            modelName: modelName,
+            generationConfig: GenerationConfig(responseModalities: [.audio], speechConfig: SpeechConfig(voiceName: voiceName)),
+            requestOptions: RequestOptions(timeout: 20))
+        var report: [String] = []
+        for (number, line) in lines.enumerated() {
+            var raw: [Float] = []
+            var played: [Float] = []
+            var assembler: StreamAssembler?
+            var chunkSizes: [Int] = []
+            do {
+                for try await response in try voice.generateContentStream(line) {
+                    for part in response.candidates.first?.content.parts ?? [] {
+                        guard let audio = part as? InlineDataPart, audio.mimeType.hasPrefix("audio/") else { continue }
+                        if assembler == nil {
+                            assembler = StreamAssembler(sampleRate: sampleRate(from: audio.mimeType), holdBackSeconds: streamHoldBack)
+                        }
+                        let samples = SpeechAudio.samples(fromPCM16: audio.data)
+                        chunkSizes.append(samples.count)
+                        raw += samples
+                        if let ready = assembler?.add(samples) { played += ready }
+                    }
+                }
+            } catch {
+                report.append("\(number + 1). Error: \(error.localizedDescription)")
+                continue
+            }
+            guard var assembler else {
+                report.append("\(number + 1). No audio came back.")
+                continue
+            }
+            played += assembler.finish()
+            let rate = assembler.sampleRate
+            let tail = Array(played.suffix(Int(rate * 0.6)))
+            report.append("""
+            \(number + 1). Streamed response, \(chunkSizes.count) pieces, last piece \(String(format: "%.2f", Double(chunkSizes.last ?? 0) / rate)) s
+            raw end: \(levels(raw, fromStart: false, sampleRate: rate))
+            played end: \(levels(played, fromStart: false, sampleRate: rate))
+            static suspected: \(hasBumpAfterQuiet(tail, sampleRate: rate) ? "YES" : "no")
+            """)
+        }
+        return report.joined(separator: "\n")
+    }
+
+    /// True if a slice louder than -30 dB comes after a slice quieter than -45 dB:
+    /// the speech had ended, then a sound came back. That is what static sounds like.
+    private static func hasBumpAfterQuiet(_ samples: [Float], sampleRate: Double) -> Bool {
+        let window = max(Int(sampleRate * 0.02), 1)
+        var sawQuiet = false
+        for start in stride(from: 0, to: samples.count, by: window) {
+            let piece = samples[start..<min(start + window, samples.count)]
+            let rms = (piece.reduce(0) { $0 + $1 * $1 } / Float(piece.count)).squareRoot()
+            let decibels = 20 * log10(max(rms, 0.000_01))
+            if decibels < -45 { sawQuiet = true } else if sawQuiet && decibels > -30 { return true }
+        }
+        return false
     }
 
     /// Loudness of twelve 50 ms slices at the start or the end of a clip.
