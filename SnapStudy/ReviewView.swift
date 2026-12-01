@@ -411,24 +411,38 @@ struct FlashcardView: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        // The card is as tall as its longer side. At the largest text sizes, pin the text
-        // to the top so a short question doesn't start halfway down the screen.
-        ZStack(alignment: dynamicTypeSize.isAccessibilitySize ? .top : .center) {
-            side(showingAnswer: false)
-                .opacity(showAnswer ? 0 : 1)
-            side(showingAnswer: true)
-                .opacity(showAnswer ? 1 : 0)
-                .rotation3DEffect(.degrees(reduceMotion ? 0 : 180), axis: (x: 0, y: 1, z: 0))
-        }
-        .rotation3DEffect(.degrees(showAnswer && !reduceMotion ? 180 : 0), axis: (x: 0, y: 1, z: 0))
-        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.45), value: showAnswer)
-        .onTapGesture { showAnswer.toggle() }
+        cardSides
+            .onTapGesture { showAnswer.toggle() }
         // VoiceOver reads only the side that is showing, never the hidden answer.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(showAnswer ? "Answer: \(card.back)" : "Question: \(card.front)")
         .accessibilityHint(showAnswer ? "Double tap to show the question." : "Double tap to show the answer.")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { showAnswer.toggle() }
+    }
+
+    /// Index Card at the largest text sizes shows only the side that's up, fading between
+    /// them, so the question side isn't as tall as a long answer with blank space below.
+    @ViewBuilder
+    private var cardSides: some View {
+        if theme.isIndexCard && dynamicTypeSize.isAccessibilitySize {
+            side(showingAnswer: showAnswer)
+                .id(showAnswer)
+                .transition(.opacity)
+                .animation(.easeInOut(duration: 0.2), value: showAnswer)
+        } else {
+            // The card is as tall as its longer side. At the largest text sizes, pin the text
+            // to the top so a short question doesn't start halfway down the screen.
+            ZStack(alignment: dynamicTypeSize.isAccessibilitySize ? .top : .center) {
+                side(showingAnswer: false)
+                    .opacity(showAnswer ? 0 : 1)
+                side(showingAnswer: true)
+                    .opacity(showAnswer ? 1 : 0)
+                    .rotation3DEffect(.degrees(reduceMotion ? 0 : 180), axis: (x: 0, y: 1, z: 0))
+            }
+            .rotation3DEffect(.degrees(showAnswer && !reduceMotion ? 180 : 0), axis: (x: 0, y: 1, z: 0))
+            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.45), value: showAnswer)
+        }
     }
 
     /// Classic shows one label and text per side. Heights repeats the question

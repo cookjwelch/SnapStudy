@@ -102,4 +102,13 @@ struct IndexCardContrastTests {
             #expect(ratio >= 4.5, "\(pair.name) is only \(String(format: "%.2f", ratio)):1")
         }
     }
+
+    /// The widget draws Index Card from the same colors, so its text pairs pass too.
+    @Test(arguments: [IndexCardPalette.light, IndexCardPalette.night])
+    func widgetColorsPassWCAG(palette: IndexCardPalette) {
+        for pair in palette.widgetPalette.textPairs {
+            let ratio = Contrast.ratio(pair.foreground, pair.background)
+            #expect(ratio >= 4.5, "widget \(pair.name) is only \(String(format: "%.2f", ratio)):1")
+        }
+    }
 }

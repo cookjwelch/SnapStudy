@@ -87,4 +87,19 @@ nonisolated struct IndexCardPalette: Equatable {
         }
         return pairs
     }
+
+    /// The same colors in the shape the widget already draws with, so the widget reuses
+    /// its tested layout: a blue small widget with a white count, and pale blue medium
+    /// and large widgets with the red card line along the top.
+    var widgetPalette: HeightsPalette {
+        HeightsPalette(
+            background: background, surface: surface, surfaceBorder: surfaceBorder,
+            headerBackground: headerBand, primary: button, primaryPressed: buttonPressed,
+            accent: headerRule, accentOnPrimary: textOnBrand,
+            textPrimary: textPrimary, textSecondary: textSecondary, textMuted: textMuted, textOnHeader: textOnBrand,
+            again: again, hard: hard, good: good, easy: easy,
+            highlight: Pair(background: tint, foreground: onTint),
+            masteryWeak: masteryWeak, masteryMid: masteryMid, masteryStrong: masteryStrong, masteryNew: masteryNew,
+            textAccent: brand)
+    }
 }

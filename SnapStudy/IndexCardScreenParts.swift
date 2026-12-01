@@ -114,11 +114,13 @@ struct IndexCardFace: View {
     let card: Card
     let showsAnswer: Bool
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// About four rules, so the front still looks like a blank index card.
     @ScaledMetric(relativeTo: .body) private var ruledHeight: CGFloat = 136
 
     var body: some View {
-        RuledCard(minRuledHeight: ruledHeight) {
+        // At the largest text sizes the rules are hidden, so no blank ruled area is kept.
+        RuledCard(minRuledHeight: dynamicTypeSize.isAccessibilitySize ? 0 : ruledHeight) {
             IndexCardLabel("QUESTION", kind: .question)
             Text(card.front)
                 .font(theme.display(24, relativeTo: .title2, weight: .bold))
@@ -132,13 +134,17 @@ struct IndexCardFace: View {
             // The question side lays the answer out invisibly, so both sides are exactly
             // the same height: the flip never changes the card's size, and the pencil
             // in the corner lines up on both sides.
-            Group {
-                IndexCardLabel("ANSWER", kind: .answer)
-                    .ruledRow()
-                RuledText(card.back)
+            // At the largest text sizes only the side that's up is shown, so the
+            // question side skips the invisible answer.
+            if showsAnswer || !dynamicTypeSize.isAccessibilitySize {
+                Group {
+                    IndexCardLabel("ANSWER", kind: .answer)
+                        .ruledRow()
+                    RuledText(card.back)
+                }
+                .opacity(showsAnswer ? 1 : 0)
+                .accessibilityHidden(!showsAnswer)
             }
-            .opacity(showsAnswer ? 1 : 0)
-            .accessibilityHidden(!showsAnswer)
         }
     }
 }

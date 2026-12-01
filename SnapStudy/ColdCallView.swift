@@ -139,6 +139,7 @@ struct ColdCallView: View {
 private struct ColdCallTurnView: View {
     let session: ColdCallSession
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
     @AccessibilityFocusState private var focus: ColdCallFocus?
 
@@ -205,6 +206,20 @@ private struct ColdCallTurnView: View {
         }
     }
 
+    /// The question, then what's happening now (listening, grading, feedback), then any notice.
+    private var turnDetails: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            question
+            ColdCallTurnStatus(session: session, focus: $focus)
+            if let notice = session.notice {
+                Label(notice, systemImage: "info.circle")
+                    .font(theme.text(.footnote))
+                    .foregroundStyle(screenTheme.dueText)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var content: some View {
         VStack(spacing: 20) {
             if theme.isIndexCard {
@@ -224,19 +239,19 @@ private struct ColdCallTurnView: View {
                 }
                 Spacer()
             } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        question
-                        ColdCallTurnStatus(session: session, focus: $focus)
-                        if let notice = session.notice {
-                            Label(notice, systemImage: "info.circle")
-                                .font(theme.text(.footnote))
-                                .foregroundStyle(screenTheme.dueText)
+                // Index Card at the largest text sizes: the controls scroll with the question,
+                // so the question isn't squeezed into a small box above big controls.
+                if theme.isIndexCard && dynamicTypeSize.isAccessibilitySize {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            turnDetails
+                            ColdCallTurnControls(session: session, focus: $focus, fieldTheme: theme)
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    ScrollView { turnDetails }
+                    ColdCallTurnControls(session: session, focus: $focus, fieldTheme: theme)
                 }
-                ColdCallTurnControls(session: session, focus: $focus, fieldTheme: theme)
             }
         }
         .padding()
@@ -331,10 +346,17 @@ private struct ColdCallTurnControls: View {
                             .foregroundStyle(theme.textMuted)
                     }
                 }
-                HStack {
-                    askAnotherWayButton
-                    Spacer()
-                    Button("Type instead") { session.typeInstead() }
+                // Side by side normally, stacked at the largest text sizes so neither is cut off.
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        askAnotherWayButton
+                        Spacer()
+                        Button("Type instead") { session.typeInstead() }
+                    }
+                    VStack(spacing: 8) {
+                        askAnotherWayButton
+                        Button("Type instead") { session.typeInstead() }
+                    }
                 }
                 .font(theme.text(.footnote))
             case .typing:
@@ -401,6 +423,8 @@ private struct ColdCallTurnControls: View {
                 session.askAnotherWay()
             } label: {
                 Label("Ask it another way", systemImage: "arrow.triangle.2.circlepath")
+                    // Wraps at the largest text sizes instead of being cut off.
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityLabel("Ask it another way")
             .accessibilityHint("The professor asks the same question in different words.")

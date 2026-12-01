@@ -150,7 +150,7 @@ struct ConceptMapView: View {
     private var staleBanner: some View {
         HStack(spacing: 12) {
             Image(systemName: "sparkles")
-                .foregroundStyle(theme.accent)
+                .foregroundStyle(theme.decoration)
                 .accessibilityHidden(true)
             Text("You've added new cards since this map was built.")
                 .font(theme.text(.footnote))
@@ -160,7 +160,7 @@ struct ConceptMapView: View {
         }
         .padding(.horizontal)
         .padding(.vertical, 10)
-        .background(theme.accent.opacity(0.12))
+        .background(theme.decoration.opacity(0.12))
     }
 
     /// The sheet is open while a concept is selected; closing it clears the selection.

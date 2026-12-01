@@ -218,7 +218,16 @@ struct DeckCard: View {
     let cardCount: Int
     let dueCount: Int
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let radius: CGFloat = 14
+
+    /// Side by side normally. At the largest text sizes the badge moves under the
+    /// title, so a long title gets the full width instead of a narrow column.
+    private var layout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+    }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius)
@@ -227,7 +236,7 @@ struct DeckCard: View {
                 .fill(theme.headerRule)
                 .frame(height: 3)
                 .padding(.top, 12)
-            HStack(alignment: .center, spacing: 12) {
+            layout {
                 // The title takes all the room the badge doesn't need, so it only
                 // wraps when it really is too long for one line.
                 VStack(alignment: .leading, spacing: 4) {
@@ -350,16 +359,22 @@ struct ScanButton: View {
     @ScaledMetric(relativeTo: .title) private var size: CGFloat = 64
 
     var body: some View {
+        // Grows a little with Dynamic Type but stays a floating button, never a wall.
+        let side = min(size, 80)
         Button(action: action) {
             Image(systemName: "doc.viewfinder")
-                .font(.system(size: size * 0.42, weight: .semibold))
+                .font(.system(size: side * 0.42, weight: .semibold))
                 .foregroundStyle(theme.textOnHeader)
-                .frame(width: size, height: size)
+                .frame(width: side, height: side)
                 .background(theme.primary, in: .circle)
                 .shadow(color: theme.primary.opacity(0.35), radius: 10, y: 6)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Scan new deck")
+        // Long press shows the label in large type, as toolbar buttons do.
+        .accessibilityShowsLargeContentViewer {
+            Label("Scan new deck", systemImage: "doc.viewfinder")
+        }
     }
 }
 

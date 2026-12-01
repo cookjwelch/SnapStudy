@@ -236,6 +236,19 @@ private struct RowBackgroundModifier: ViewModifier {
             content
         } else {
             switch style {
+            case .card where theme.isIndexCard:
+                // A small index card: white, 14 pt corners, a thin border and the red line on top.
+                content.listRowBackground(
+                    RoundedRectangle(cornerRadius: 14)
+                        .fill(theme.surface)
+                        .overlay(alignment: .top) {
+                            Rectangle().fill(theme.headerRule).frame(height: 3)
+                        }
+                        .clipShape(.rect(cornerRadius: 14))
+                        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(theme.surfaceBorder, lineWidth: 1))
+                        .padding(.vertical, 4)
+                )
+                .listRowSeparator(.hidden)
             case .card:
                 content.listRowBackground(
                     RoundedRectangle(cornerRadius: theme.cardRadius)
@@ -280,7 +293,7 @@ private struct PageThumbnailModifier: ViewModifier {
     @Environment(\.theme) private var theme
 
     func body(content: Content) -> some View {
-        let radius = theme.isClassic ? classicRadius : theme.cardRadius
+        let radius = theme.isClassic ? classicRadius : theme.isIndexCard ? 14 : theme.cardRadius
         content
             .clipShape(RoundedRectangle(cornerRadius: radius))
             // A thin border so white pages stand out from the white background.
@@ -288,6 +301,9 @@ private struct PageThumbnailModifier: ViewModifier {
                 if theme.isClassic {
                     RoundedRectangle(cornerRadius: radius)
                         .stroke(.secondary.opacity(0.4), lineWidth: 1)
+                } else if theme.isIndexCard {
+                    RoundedRectangle(cornerRadius: radius)
+                        .stroke(theme.surfaceBorder, lineWidth: 1)
                 } else {
                     RoundedRectangle(cornerRadius: radius)
                         .stroke(theme.accent, lineWidth: 1)

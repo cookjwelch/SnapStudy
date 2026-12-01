@@ -63,19 +63,23 @@ struct StudyProvider: TimelineProvider {
 }
 
 /// The colors a widget size draws with. Classic keeps the system styles exactly as
-/// they were; Heights uses the palette that the app's Appearance setting picked.
+/// they were; Heights and Index Card use the palette that the app's Appearance setting picked.
 struct WidgetLook {
     let palette: HeightsPalette?
-    /// True when the widget sits on the maroon background (the small size).
+    /// True when the widget sits on the brand color (the small size).
     let onHeader: Bool
+    /// Heights draws titles in a serif. Index Card keeps SF Pro, rounded for the big count.
+    let serif: Bool
 
     init(choice: ThemeChoice, isDark: Bool, family: WidgetFamily) {
         switch choice.variant(isDark: isDark) {
-        // Index Card gets its own widget look in milestone I3. Until then it draws like Classic.
-        case .classic, .indexCardLight, .indexCardNight: palette = nil
+        case .classic: palette = nil
         case .heightsLight: palette = .light
         case .heightsNight: palette = .night
+        case .indexCardLight: palette = IndexCardPalette.light.widgetPalette
+        case .indexCardNight: palette = IndexCardPalette.night.widgetPalette
         }
+        serif = choice == .heights || choice == .heightsAlwaysLight
         onHeader = family == .systemSmall
     }
 
@@ -104,7 +108,7 @@ struct WidgetLook {
         return AnyShapeStyle(Color(hex: palette.accentOnPrimary))
     }
 
-    var font: Font.Design { isHeights ? .serif : .rounded }
+    var font: Font.Design { serif ? .serif : .rounded }
 
     /// Atkinson Hyperlegible in Classic. Heights keeps the system font.
     func text(_ style: Font.TextStyle, weight: Font.Weight? = nil) -> Font {
@@ -114,7 +118,13 @@ struct WidgetLook {
     }
 
     /// Playfair Display in Heights (the files are bundled in the widget too), Apple's serif if missing.
+    /// Index Card uses SF Pro: heavy and rounded for numbers, bold for questions.
     func display(_ size: CGFloat, relativeTo style: Font.TextStyle, bold: Bool) -> Font {
+        if !serif {
+            // Scaled by hand so it still grows with the person's text size.
+            let scaled = UIFontMetrics.default.scaledValue(for: size)
+            return bold ? .system(size: scaled, weight: .heavy, design: .rounded) : .system(size: scaled, weight: .bold)
+        }
         let name = bold ? "PlayfairDisplay-Bold" : "PlayfairDisplay-SemiBold"
         if UIFont(name: name, size: size) != nil {
             return .custom(name, size: size, relativeTo: style)
@@ -453,4 +463,16 @@ struct SnapStudyWidget: Widget {
 } timeline: {
     StudyEntry(date: .now, snapshot: StudyEntry.sample.snapshot, interactive: true, choice: .heights)
     StudyEntry(date: .now, snapshot: StudyEntry.sample.snapshot?.revealing("sample"), interactive: true, choice: .heights)
+}
+
+#Preview("Small Index Card", as: .systemSmall) {
+    SnapStudyWidget()
+} timeline: {
+    StudyEntry(date: .now, snapshot: StudyEntry.sample.snapshot, interactive: true, choice: .indexCard)
+}
+
+#Preview("Medium Index Card", as: .systemMedium) {
+    SnapStudyWidget()
+} timeline: {
+    StudyEntry(date: .now, snapshot: StudyEntry.sample.snapshot?.revealing("sample"), interactive: true, choice: .indexCard)
 }

@@ -61,6 +61,13 @@ struct Theme: Equatable {
     var isIndexCard: Bool { variant == .indexCardLight || variant == .indexCardNight }
     var isHeights: Bool { variant == .heightsLight || variant == .heightsNight }
 
+    /// Lines, links and small highlights that aren't text: gold in Heights, the accent
+    /// in Classic, brand blue in Index Card (whose `accent` is the red card line).
+    var decoration: Color { isIndexCard ? textAccent : accent }
+
+    /// Chart grid lines: faint gold in Heights, the light blue rules in Index Card.
+    var gridLine: Color { isIndexCard ? ruleLine : accent.opacity(0.3) }
+
     /// For screens drawn on the brand blue itself, like Index Card's Cold Call: text and
     /// decorations turn white, and main buttons become white pills with blue text.
     /// Cards placed on that screen keep using the normal theme.
@@ -69,7 +76,8 @@ struct Theme: Equatable {
         let white = textOnHeader
         theme.textPrimary = white
         theme.textSecondary = white
-        theme.textMuted = white.opacity(0.9)
+        // 95%, because 90% white on the brand blue is 4.49:1, just under the 4.5:1 minimum.
+        theme.textMuted = white.opacity(0.95)
         theme.dueText = white
         theme.accent = white
         theme.primary = white

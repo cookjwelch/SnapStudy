@@ -128,7 +128,9 @@ struct DeckListView: View {
             .contentMargins(.bottom, theme.isIndexCard ? 96 : 0, for: .scrollContent)
             // Index Card: the floating Scan button replaces the + in the toolbar.
             .overlay(alignment: .bottomTrailing) {
-                if theme.isIndexCard {
+                // At the largest text sizes a floating button would cover the content,
+                // so New Deck goes back in the toolbar instead.
+                if theme.isIndexCard && !dynamicTypeSize.isAccessibilitySize {
                     ScanButton { showNewDeck = true }
                         .padding(20)
                 }
@@ -140,7 +142,7 @@ struct DeckListView: View {
                                         pinned: !dynamicTypeSize.isAccessibilitySize))
             // Index Card shows "Today" in the band, so the bar's own title stays hidden.
             // It is still the back button's label on the deck screen.
-            .navigationTitle(theme.isIndexCard ? "Today" : "SnapStudy")
+            .navigationTitle("SnapStudy")
             .navigationDestination(for: Deck.self) { deck in
                 DeckDetailView(deck: deck)
             }
@@ -149,7 +151,8 @@ struct DeckListView: View {
                     ToolbarItem(placement: .principal) {
                         Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
                     }
-                } else {
+                }
+                if !theme.isIndexCard || dynamicTypeSize.isAccessibilitySize {
                     ToolbarItem(placement: .primaryAction) {
                         Button {
                             showNewDeck = true
