@@ -1,13 +1,13 @@
 # SnapStudy Privacy Policy
 
-Last updated: [DATE]
+Last updated: December 1, 2026
 
-SnapStudy is a study app made by [YOUR NAME] as a student project. This page explains, in plain language, what the app stores and where it goes. Questions: [CONTACT EMAIL]
+SnapStudy is a study app made by Cook Welch as a student project for BZAN 8165 at Boston College. This page explains, in plain language, what the app stores and where it goes. Questions: cookjwelch@gmail.com
 
 ## What the app collects
 
 - **Your account.** If you create an account, we store your email address and a password (handled by Firebase Authentication, so we never see your password). If you use the app as a guest, you get an account with no email.
-- **What you make.** Your decks, flashcards, review history (when you rated a card and how) and concept maps. These are stored in Google Firebase (Cloud Firestore) under your account, and only your account can read them.
+- **What you make.** Your decks, flashcards, review history (when you rated a card and how), concept maps, and for Cold Call the last few ways each card's question was asked out loud (so the next session can ask it differently). These are stored in Google Firebase (Cloud Firestore) under your account, and only your account can read them.
 - **Anonymous usage data.** We count simple events, such as that a deck was created, a review was finished, or the app was opened on a new day. These never include your card text, deck titles, email address or scanned text. You can turn this off in Settings under "Share anonymous usage data".
 - **Daily usage counts.** To keep the AI features affordable, we count how many AI requests your account makes each day.
 
@@ -18,8 +18,8 @@ SnapStudy is a study app made by [YOUR NAME] as a student project. This page exp
 
 ## What is sent to other services
 
-- **Google Gemini (through Firebase AI Logic).** To write flashcards, the recognized text from your pages (and diagram images, as described above) is sent to Google's Gemini model. The Concept Map and Cold Call features also send your card text, and for Cold Call your typed or spoken-and-transcribed answers, to Gemini. Google's own terms and privacy policy apply to that processing.
-- **Apple.** Speech is turned into text by Apple's speech recognition when you answer Cold Call out loud.
+- **Google Gemini (through Firebase AI Logic).** To write flashcards, the recognized text from your pages (and diagram images, as described above) is sent to Google's Gemini model. The Concept Map and Cold Call features also send your card text, and for Cold Call your typed or spoken-and-transcribed answers, to Gemini. When Cold Call's natural voice is on, the text the professor says (questions and feedback) is sent to Google's Gemini text-to-speech model to create the audio. Google's own terms and privacy policy apply to that processing.
+- **Apple.** When you answer Cold Call out loud, Apple's speech recognition turns your voice into text. It runs on your iPhone when your iPhone supports that; otherwise Apple's servers handle it under Apple's privacy policy. SnapStudy never stores recordings of your voice.
 - **Google Firebase** stores your account and data and provides analytics.
 
 We don't sell your data, we don't show ads, and we don't track you across other apps or websites.

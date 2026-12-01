@@ -11,8 +11,8 @@ nonisolated enum BetaConfig {
     static let conceptMapBuildsPerDay = 3
     static let coldCallGradesPerDay = 150
 
-    /// Placeholder until the real privacy policy page is published.
-    static let privacyPolicyURLString = "https://example.com/snapstudy-privacy"
+    /// The public privacy policy (a GitHub Gist copy of PRIVACY.md). Update both together.
+    static let privacyPolicyURLString = "https://gist.github.com/cookjwelch/24c7ecb1872c068f5a961cda6f5db09c"
 
     static var privacyPolicyURL: URL? { URL(string: privacyPolicyURLString) }
 }
