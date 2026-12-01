@@ -58,8 +58,8 @@ struct ColdCallSetupView: View {
                     Toggle("Update my study schedule", isOn: $updatesSchedule)
                 } footer: {
                     Text(voiceOverOn
-                         ? "With VoiceOver on, the microphone only listens after you double tap Answer out loud, so VoiceOver itself is never recorded. Double tap again when you're done. With the schedule off, the cold call is practice only and nothing is saved."
-                         : "Hold to talk only listens while you hold the button, which works better in a noisy room. With the schedule off, the cold call is practice only and nothing is saved.")
+                         ? "With VoiceOver on, the microphone only listens after you double tap Answer out loud, so VoiceOver itself is never recorded. Double tap again when you're done. With the schedule off, the cold call is practice only and your schedule doesn't change."
+                         : "Hold to talk only listens while you hold the button, which works better in a noisy room. With the schedule off, the cold call is practice only and your schedule doesn't change.")
                 }
                 .themedRow(.plain)
             }
@@ -126,6 +126,8 @@ struct ColdCallView: View {
                         Button("Done") { dismiss() }
                     } else {
                         Button("End", role: theme.isClassic ? .destructive : nil) { session.end() }
+                            // Index Card's bar is brand blue, the same as the usual button tint.
+                            .tint(theme.isIndexCard ? theme.textOnHeader : nil)
                     }
                 }
             }
@@ -283,6 +285,8 @@ private struct ColdCallTurnStatus: View {
                 .foregroundStyle(session.speech.liveTranscript.isEmpty ? theme.textMuted : theme.textPrimary)
         case .asking where session.isRewording:
             ProgressView("Finding another way to ask...")
+                .foregroundStyle(theme.textPrimary)
+                .tint(theme.textPrimary)
         case .grading:
             if theme.isIndexCard {
                 // White on the blue screen, where the default gray is hard to read.
@@ -363,6 +367,8 @@ private struct ColdCallTurnControls: View {
                 TextField("Type your answer", text: $typed, axis: .vertical)
                     .themedField()
                     .environment(\.theme, fieldTheme ?? theme)
+                    // The blue screen tints everything white, which would hide the caret here.
+                    .tint((fieldTheme ?? theme).textAccent)
                     .lineLimit(2...5)
                     .accessibilityLabel("Your answer")
                     .accessibilityFocused(focus, equals: .typing)
@@ -389,9 +395,11 @@ private struct ColdCallTurnControls: View {
                     }
                 }
             case .feedback:
-                // While the professor is still speaking the button keeps its space but is
-                // hidden, so neither a tap nor a VoiceOver swipe lands on a dead button.
-                if session.isWaitingForNext {
+                // Next shows as soon as the professor starts the final feedback, so nobody has
+                // to wait it out; tapping it stops the voice. During the feedback before a
+                // follow-up it keeps its space but is hidden, since the follow-up comes next.
+                // VoiceOver focus only moves here after the voice finishes (see moveFocus).
+                if session.canGoToNext {
                     nextButton
                         .accessibilityFocused(focus, equals: .next)
                 } else {

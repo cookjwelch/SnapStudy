@@ -29,14 +29,15 @@ struct FlagCardSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                // At the top, so it's visible even at the sheet's half height.
+                if let errorMessage {
+                    Section { Text(errorMessage).foregroundStyle(theme.error) }
+                        .themedRow(.plain)
+                }
                 switch step {
                 case .choosing: choosing
                 case .fixing: fixing
                 case .editing: editing
-                }
-                if let errorMessage {
-                    Section { Text(errorMessage).foregroundStyle(theme.error) }
-                        .themedRow(.plain)
                 }
             }
             .themedListBackground()
@@ -130,6 +131,8 @@ struct FlagCardSheet: View {
             Button("Save changes") {
                 // Only the words change. The schedule stays exactly as it was.
                 var edited = store.cards.first { $0.id == card.id } ?? card
+                // A new question makes the old Cold Call wordings out of date.
+                if edited.front != front { edited.recentQuestions = nil }
                 edited.front = front
                 edited.back = back
                 store.save(edited)
@@ -152,7 +155,7 @@ struct FlagCardSheet: View {
             step = .fixing
         } catch {
             print("😡 ERROR: \(error.localizedDescription) flagging a card")
-            errorMessage = "Couldn't send the flag. Check your connection and try again."
+            errorMessage = "Couldn't send the flag right now. Please try again in a moment."
         }
     }
 }

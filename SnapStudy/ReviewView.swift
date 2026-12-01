@@ -12,6 +12,8 @@ struct ReviewView: View {
     @State private var queue: [Card] = []
     @State private var showAnswer = false
     @State private var reviewedCount = 0
+    /// Each card once, for "You reviewed N cards" (an Again card is rated twice).
+    @State private var reviewedCardIds: Set<String> = []
     @State private var didLoad = false
     /// Heights only: a haptic after each rating, and a gold shimmer after a good one.
     @State private var feedbackCount = 0
@@ -140,7 +142,7 @@ struct ReviewView: View {
                     ContentUnavailableView(
                         "Session complete",
                         systemImage: "checkmark.seal.fill",
-                        description: Text("You reviewed \(reviewedCount) \(reviewedCount == 1 ? "card" : "cards"). Come back when more are due.")
+                        description: Text("You reviewed \(reviewedCardIds.count) \(reviewedCardIds.count == 1 ? "card" : "cards"). Come back when more are due.")
                     )
                 }
                 Button("Done") { dismiss() }
@@ -216,7 +218,8 @@ struct ReviewView: View {
                             showAnswer = true
                         } label: {
                             // As tall as the rating tiles, so the card doesn't move when they appear.
-                            Text("Show Answer").frame(maxWidth: .infinity, minHeight: 36)
+                            // Index Card's pill adds 13 pt above and below, Heights 14, so both end up 64.
+                            Text("Show Answer").frame(maxWidth: .infinity, minHeight: theme.isIndexCard ? 38 : 36)
                         }
                         .themedPrimaryButton()
                     }
@@ -246,7 +249,7 @@ struct ReviewView: View {
     private var completionMessage: String {
         session.isPractice
             ? "You went through every card. Your schedule wasn't changed."
-            : "You reviewed \(reviewedCount) \(reviewedCount == 1 ? "card" : "cards"). Come back when more are due."
+            : "You reviewed \(reviewedCardIds.count) \(reviewedCardIds.count == 1 ? "card" : "cards"). Come back when more are due."
     }
 
     /// One row of four buttons normally, a 2 by 2 grid at the largest text sizes
@@ -320,6 +323,7 @@ struct ReviewView: View {
             queue.append(updated)
         }
         reviewedCount += 1
+        if let id = card.id { reviewedCardIds.insert(id) }
         celebrate(success: rating == .good || rating == .easy)
         resetToQuestion()
     }
@@ -331,6 +335,7 @@ struct ReviewView: View {
             queue.append(card)
         }
         reviewedCount += 1
+        if let id = card.id { reviewedCardIds.insert(id) }
         celebrate(success: gotIt)
         resetToQuestion()
     }

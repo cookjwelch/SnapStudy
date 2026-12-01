@@ -127,6 +127,7 @@ SnapStudyTests/
   AnalyticsRulesTests.swift
   CardFlagTests.swift
   ColdCallAccessTests.swift
+  QAFixesTests.swift
 ```
 
 ## Data model
@@ -146,18 +147,7 @@ The App Group `group.com.cook.SnapStudy` holds what the widget and intents need:
 
 Cards are stored flat under the user (not nested under decks) so "due today across all decks" stays a simple query. DeckStore keeps everything in memory with real-time snapshot listeners and filters locally. Data per user is small, so this is fine.
 
-Firestore security rules:
-
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-    }
-  }
-}
-```
+Firestore security rules: the source of truth is `firestore.rules` in the repo (per-user data, create-only `cardFeedback` reports, and capped daily `usage` counters). After changing it, paste it into the Firebase console under Firestore Database > Rules and click Publish. If flagging a card fails with "Missing or insufficient permissions", the published rules are older than this file.
 
 ## Scheduler rules
 

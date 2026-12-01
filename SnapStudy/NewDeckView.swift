@@ -38,6 +38,7 @@ struct NewDeckView: View {
     @State private var originalDrafts: [DraftCard] = []
     @State private var isSaving = false
     @State private var importMessage: String?
+    @State private var confirmDiscard = false
 
     var body: some View {
         NavigationStack {
@@ -64,7 +65,20 @@ struct NewDeckView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") {
+                        // Generated cards cost an AI call and may have edits, so ask first.
+                        if phase == .reviewing && !drafts.isEmpty {
+                            confirmDiscard = true
+                        } else {
+                            dismiss()
+                        }
+                    }
+                    .confirmationDialog("Discard these cards?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                        Button("Discard", role: .destructive) { dismiss() }
+                        Button("Keep editing", role: .cancel) {}
+                    } message: {
+                        Text("The deck hasn't been saved yet.")
+                    }
                 }
                 if phase == .reviewing {
                     ToolbarItem(placement: .confirmationAction) {
@@ -197,7 +211,7 @@ struct NewDeckView: View {
                     .themedRow()
             }
 
-            Section("\(drafts.count) Cards") {
+            Section(drafts.count == 1 ? "1 Card" : "\(drafts.count) Cards") {
                 ForEach($drafts) { $draft in
                     VStack(alignment: .leading, spacing: 6) {
                         TextField("Question", text: $draft.front, axis: .vertical)
