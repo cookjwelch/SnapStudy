@@ -9,6 +9,17 @@ enum ColdCallTone: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// Reads a stored tone. The Sassy tone used to be saved as "Sassy Teacher", so that
+    /// older setting still opens as Sassy instead of quietly falling back to Supportive.
+    init?(rawValue: String) {
+        switch rawValue {
+        case "Supportive": self = .supportive
+        case "Socratic": self = .socratic
+        case "Sassy", "Sassy Teacher": self = .sassy
+        default: return nil
+        }
+    }
+
     /// How the tone is described to the AI.
     var promptText: String {
         switch self {

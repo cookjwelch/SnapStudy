@@ -38,7 +38,7 @@ final class AuthService {
         do {
             try await Auth.auth().signIn(withEmail: email, password: password)
         } catch {
-            print("😡 ERROR: \(error.localizedDescription) signing in \(email)")
+            print("😡 ERROR: \(error.localizedDescription) signing in with email")
             errorMessage = Self.friendlyMessage(for: error)
         }
     }
@@ -48,7 +48,7 @@ final class AuthService {
         do {
             try await Auth.auth().createUser(withEmail: email, password: password)
         } catch {
-            print("😡 ERROR: \(error.localizedDescription) creating account for \(email)")
+            print("😡 ERROR: \(error.localizedDescription) creating an account")
             errorMessage = Self.friendlyMessage(for: error)
         }
     }
@@ -74,7 +74,7 @@ final class AuthService {
             isAnonymous = Auth.auth().currentUser?.isAnonymous ?? false
             return .upgraded
         } catch {
-            print("😡 ERROR: \(error.localizedDescription) linking a guest to \(email)")
+            print("😡 ERROR: \(error.localizedDescription) linking a guest to an email account")
             switch AuthErrorCode(rawValue: (error as NSError).code) {
             case .emailAlreadyInUse, .credentialAlreadyInUse:
                 return .accountExists

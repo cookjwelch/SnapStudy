@@ -189,7 +189,10 @@ final class DeckStore {
     /// and returns the updated card.
     @discardableResult
     func record(_ rating: Rating, for card: Card, source: String? = nil, at date: Date = .now) -> Card {
-        let updated = Scheduler.review(card, rating: rating, now: date)
+        // Start from the newest copy in memory, so a flag or Cold Call wording saved since
+        // the session began isn't wiped when the whole card is written back.
+        let latest = cards.first { $0.id == card.id } ?? card
+        let updated = Scheduler.review(latest, rating: rating, now: date)
         if let index = cards.firstIndex(where: { $0.id == card.id }) {
             cards[index] = updated
         }

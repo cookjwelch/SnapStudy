@@ -8,21 +8,15 @@ struct WelcomeView: View {
     @State private var isWorking = false
 
     var body: some View {
-        VStack(spacing: 24) {
-            Spacer()
+        CenteredScroll {
+            content
+        }
+        .themedPage()
+    }
 
-            VStack(spacing: 8) {
-                Image(systemName: "doc.viewfinder")
-                    .font(.system(size: 56))
-                    .foregroundStyle(.tint)
-                    .accessibilityHidden(true)
-                Text("SnapStudy")
-                    .font(theme.display(40, relativeTo: .largeTitle, weight: .bold, classic: .app(.largeTitle, weight: .bold)))
-                    .foregroundStyle(theme.textPrimary)
-                Text("Scan your notes. Study what matters.")
-                    .foregroundStyle(theme.textSecondary)
-                    .multilineTextAlignment(.center)
-            }
+    private var content: some View {
+        VStack(spacing: 24) {
+            BrandHeader()
 
             if let message = auth.errorMessage {
                 Text(message)
@@ -64,10 +58,59 @@ struct WelcomeView: View {
                 Link("Privacy policy", destination: url)
                     .font(theme.text(.footnote))
             }
-
-            Spacer()
         }
-        .padding(24)
-        .themedPage()
+    }
+}
+
+/// The app's logo, name and tagline, shared by the welcome and sign-in screens.
+/// Index Card shows the speech-bubble card from the icon and launch screen.
+struct BrandHeader: View {
+    @Environment(\.theme) private var theme
+    @ScaledMetric(relativeTo: .largeTitle) private var logoSize: CGFloat = 88
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if theme.isIndexCard {
+                Image("LaunchLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: min(logoSize, 140), height: min(logoSize, 140))
+                    .clipShape(.rect(cornerRadius: min(logoSize, 140) * 0.22))
+                    .accessibilityHidden(true)
+            } else {
+                Image(systemName: "doc.viewfinder")
+                    .font(.system(size: 56))
+                    .foregroundStyle(.tint)
+                    .accessibilityHidden(true)
+            }
+            Text("SnapStudy")
+                .font(theme.display(40, relativeTo: .largeTitle, weight: .bold, classic: .app(.largeTitle, weight: .bold)))
+                .foregroundStyle(theme.textPrimary)
+                // One word, so it shrinks a little at huge text sizes instead of breaking mid-word.
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .accessibilityAddTraits(.isHeader)
+            Text("Scan your notes. Study what matters.")
+                .foregroundStyle(theme.textSecondary)
+                .multilineTextAlignment(.center)
+        }
+    }
+}
+
+/// Centers short content on the screen, and scrolls when it doesn't fit (large text
+/// sizes, or the keyboard). Any drag on the content puts the keyboard away.
+struct CenteredScroll<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        GeometryReader { proxy in
+            ScrollView {
+                content()
+                    .padding(24)
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+            }
+            .scrollDismissesKeyboard(.immediately)
+            .scrollBounceBehavior(.basedOnSize)
+        }
     }
 }

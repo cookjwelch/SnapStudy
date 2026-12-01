@@ -94,7 +94,9 @@ struct ConceptDetailSheet: View {
             Button {
                 start(own, title: concept.name)
             } label: {
-                Text(own.isPractice ? "Practice these \(own.cards.count) cards" : "Study these \(own.cards.count) cards")
+                Text(own.cards.count == 1
+                     ? (own.isPractice ? "Practice this card" : "Study this card")
+                     : (own.isPractice ? "Practice these \(own.cards.count) cards" : "Study these \(own.cards.count) cards"))
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)

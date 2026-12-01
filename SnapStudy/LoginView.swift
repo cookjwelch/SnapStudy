@@ -13,21 +13,41 @@ struct LoginView: View {
         email.contains("@") && password.count >= 6 && !isWorking
     }
 
-    var body: some View {
-        VStack(spacing: 24) {
-            Spacer()
+    /// Why the buttons are still off, once something has been typed.
+    private var hint: String? {
+        if !email.isEmpty && !email.contains("@") { return "Enter a full email address." }
+        if !password.isEmpty && password.count < 6 { return "Passwords need at least 6 characters." }
+        return nil
+    }
 
-            VStack(spacing: 8) {
-                Image(systemName: "doc.viewfinder")
-                    .font(.system(size: 56))
-                    .foregroundStyle(.tint)
-                    .accessibilityHidden(true)
-                Text("SnapStudy")
-                    .font(theme.display(40, relativeTo: .largeTitle, weight: .bold, classic: .app(.largeTitle, weight: .bold)))
-                    .foregroundStyle(theme.textPrimary)
-                Text("Scan your notes. Study what matters.")
-                    .foregroundStyle(theme.textSecondary)
+    var body: some View {
+        CenteredScroll {
+            content
+        }
+        // Back sits in its own bar at the top, so the keyboard can't push it out of reach.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let onBack {
+                HStack {
+                    Button("Back", systemImage: "chevron.left") {
+                        // Clearing the fields first stops iOS offering to save a half-typed password.
+                        email = ""
+                        password = ""
+                        onBack()
+                    }
+                    Spacer()
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                // A solid bar, so scrolled content passes under it instead of through it.
+                .background(theme.isClassic ? Color(.systemBackground) : theme.background)
             }
+        }
+        .themedPage()
+    }
+
+    private var content: some View {
+        VStack(spacing: 24) {
+            BrandHeader()
 
             VStack(spacing: 12) {
                 TextField("Email", text: $email)
@@ -39,6 +59,12 @@ struct LoginView: View {
                 SecureField("Password (6+ characters)", text: $password)
                     .textContentType(.password)
                     .themedField()
+                if let hint {
+                    Text(hint)
+                        .font(theme.text(.footnote))
+                        .foregroundStyle(theme.textMuted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
 
             if let message = auth.errorMessage {
@@ -69,18 +95,7 @@ struct LoginView: View {
             if isWorking {
                 ProgressView("Please wait…")
             }
-
-            Spacer()
         }
-        .padding(24)
-        .overlay(alignment: .topLeading) {
-            if let onBack {
-                Button("Back", systemImage: "chevron.left", action: onBack)
-                    .padding(.leading, 12)
-                    .padding(.top, 8)
-            }
-        }
-        .themedPage()
     }
 
     private func submit(_ action: @escaping () async -> Void) {

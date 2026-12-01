@@ -89,7 +89,9 @@ struct DeckListView: View {
                         }
                         .themedRow()
                     } else if store.decks.isEmpty {
-                        Text("No decks yet. Tap + to scan your first page.")
+                        Text(theme.isIndexCard && !dynamicTypeSize.isAccessibilitySize
+                             ? "No decks yet. Tap the blue scan button to add your first page."
+                             : "No decks yet. Tap + to scan your first page.")
                             .foregroundStyle(theme.textMuted)
                             .themedRow()
                     }

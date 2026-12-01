@@ -43,7 +43,12 @@ extension UIImage {
 
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
-        return UIGraphicsImageRenderer(size: target, format: format).image { _ in
+        // Opaque, on white: a PNG with a transparent background otherwise turns black,
+        // and dark text on it can't be read.
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: target, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: target))
             draw(in: CGRect(origin: .zero, size: target))
         }
     }
