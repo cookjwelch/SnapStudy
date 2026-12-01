@@ -1,17 +1,19 @@
 # SnapStudy
 
-**Scan your class notes. Study what matters.**
+**The professor who cold calls you first.**
 
-SnapStudy is an iPhone app that turns slides, handouts and handwritten notes into flashcards, then schedules each card for the moment you're about to forget it. Point the camera at a page, and about ten seconds later you have a deck. Review a few minutes a day, and the app decides what comes back and when.
+SnapStudy quizzes you out loud on your own class notes. A professor's voice asks the question, you answer by speaking, and the AI grades what you meant, pushes back when you're vague, and feeds the result into a spaced-repetition schedule so each idea comes back right before you'd forget it.
+
+The questions come from your material. Point the camera at a slide, a handout or handwritten notes, and about five seconds later you have a deck to be cold called on.
 
 Built by Cook Welch for BZAN 8165, Prof. John Gallaugher's SwiftUI course at Boston College's Carroll School of Management, Fall 2026.
 
-<!-- Replace with a real screenshot row: home, scan, review, concept map, widget -->
+<!-- Replace with a real screenshot row: cold call, home, scan, review, widget -->
 <p align="center">
+  <img src="docs/screenshots/cold-call.png" width="180" alt="Cold Call: the professor's question in a speech bubble on the blue screen">
   <img src="docs/screenshots/home.png" width="180" alt="Home screen with cards due today">
   <img src="docs/screenshots/scan.png" width="180" alt="Scanning a page of slides">
   <img src="docs/screenshots/review.png" width="180" alt="Review screen in the Index Card theme">
-  <img src="docs/screenshots/concept-map.png" width="180" alt="Concept map colored by mastery">
   <img src="docs/screenshots/widget.png" width="180" alt="Interactive home screen widget">
 </p>
 
@@ -22,15 +24,30 @@ Built by Cook Welch for BZAN 8165, Prof. John Gallaugher's SwiftUI course at Bos
 
 ## Why I built it
 
-Studying from slides is passive. You reread the deck the night before the exam and recognize everything, which feels like knowing it but isn't. The research on memory points the other way: testing yourself beats rereading, and spacing reviews out beats cramming them together. Both habits are tedious to set up by hand, so most students skip them.
+Anyone in a case-method classroom knows the feeling of hoping not to get cold called. Most of us prepare by rereading slides, which feels like knowing the material but isn't. The research on memory points the other way: pulling an answer out of your own memory beats rereading, saying it out loud makes it stick, and spacing reviews out beats cramming. All three habits are tedious to set up by hand, so most students skip them.
 
-SnapStudy does the setup for you. The camera and the AI write the questions, and the scheduler handles the spacing.
+SnapStudy does the setup for you. The camera and the AI write the questions, a professor's voice asks them, and the scheduler handles the spacing.
 
 ---
 
 ## What it does
 
-### Core
+### Cold Call: study out loud
+A professor quizzes you out loud. Each question is read in a natural Gemini voice, you answer by speaking, and the AI grades your answer against the card. Vague answers get one follow-up question, and the result feeds straight into your schedule. Pick a Supportive, Socratic or Sassy professor. Hold to talk works in a noisy room, and you can type instead at any time.
+
+- **The AI suggests, the code decides.** Plain Swift rules turn the AI's grade into the final rating: "I don't know" is always Again, a wrong answer is always Again, and an answer that needed a follow-up can't score better than Hard.
+- **No giveaways.** A playful professor could slip a clue into a question. Gemini is told the answer it must not hint at, and a small tested check rejects any reworded question that uses a key word from the answer.
+- **Fast and never stuck.** Grading takes about a second and a half. **Next** works while the professor is still talking. If Gemini or the voice is slow or over its limit, the app falls back to a saved wording, to rating yourself, or to the iPhone voice, and keeps going.
+
+**Why answer out loud?** Psychologists call it the *production effect*: saying something aloud while you study makes it more memorable than reading it silently. University of Waterloo researchers report that earlier studies showed a consistent 14 to 20 percent advantage for reading aloud, most likely because of distinctiveness. Later, you remember "I said that out loud." Two caveats from the same research shaped how SnapStudy uses it:
+- **The boost comes from contrast.** When everything is said aloud, most of the advantage disappears. That's why SnapStudy pairs silent flashcard review with spoken Cold Call sessions instead of making everything spoken.
+- **Reading aloud helps memory more than understanding** (a 2024 study). The bigger lever is what Cold Call actually asks for: recalling the answer from memory and saying it. Retrieval practice is one of the strongest study techniques known, and a 2025 review found that answering out loud is especially helpful for demanding material, while answering silently is quicker but less thorough.
+
+**Never the same question twice, by design.** Cold Call doesn't just read your flashcards back to you. At the start of each session, Gemini rewrites every question the way a professor would ask it out loud. Each card remembers the last three ways it was asked, and the rewrite is told not to reuse any of them, so the variety is a rule, not luck. You can't get by on recognizing familiar wording; you have to recall the idea itself. If a wording doesn't land, tap **Ask it another way** (up to twice per card) and the professor asks again in new words. The meaning never changes, the answer is never given away, and your answer is always graded against the original card. If Gemini is slow or unreachable, Cold Call uses the card's most recent natural wording, so a session never stalls.
+
+<!-- Add links to the Waterloo production-effect research, the 2024 reading-aloud study and the 2025 retrieval practice review -->
+
+### Feed it, then review on a schedule
 - Scan pages with the iPhone's document camera, import photos and screenshots, or import a PDF of lecture slides.
 - Text is read on the device with Apple's Vision framework. PDFs use the text already inside them.
 - An AI model turns the text into question and answer cards, which you can edit, delete or regenerate before saving. Pages that are mostly diagrams are sent as images, so charts and figures become cards too.
@@ -41,17 +58,6 @@ SnapStudy does the setup for you. The camera and the AI write the questions, and
 - Decks sync across devices in real time through Firebase.
 - A stats screen charts cards by stage (new, learning, mastered) and reviews per day.
 - Try it as a guest with no sign-up, and keep everything when you create an account.
-
-### Cold Call: study out loud
-A professor quizzes you out loud. Each question is read in a natural Gemini voice, you answer by speaking, and the AI grades your answer against the card. Vague answers get one follow-up question, and the result feeds straight into your schedule. Pick a Supportive, Socratic or Sassy style. Hold to talk works in a noisy room, and you can type instead at any time.
-
-**Why answer out loud?** Psychologists call it the *production effect*: saying something aloud while you study makes it more memorable than reading it silently. University of Waterloo researchers report that earlier studies showed a consistent 14 to 20 percent advantage for reading aloud, most likely because of distinctiveness. Later, you remember "I said that out loud." Two caveats from the same research shaped how SnapStudy uses it:
-- **The boost comes from contrast.** When everything is said aloud, most of the advantage disappears. That's why SnapStudy pairs silent flashcard review with spoken Cold Call sessions instead of making everything spoken.
-- **Reading aloud helps memory more than understanding** (a 2024 study). The bigger lever is what Cold Call actually asks for: recalling the answer from memory and saying it. Retrieval practice is one of the strongest study techniques known, and a 2025 review found that answering out loud is especially helpful for demanding material, while answering silently is quicker but less thorough.
-
-**Never the same question twice, by design.** Cold Call doesn't just read your flashcards back to you. At the start of each session, Gemini rewrites every question the way a professor would ask it out loud. Each card remembers the last three ways it was asked, and the rewrite is told not to reuse any of them, so the variety is a rule, not luck. You can't get by on recognizing familiar wording; you have to recall the idea itself. If a wording doesn't land, tap **Ask it another way** (up to twice per card) and the professor asks again in new words. The meaning never changes, the answer is never given away, and your answer is always graded against the original card. If Gemini is slow or unreachable, Cold Call uses the card's most recent natural wording, so a session never stalls.
-
-<!-- Add links to the Waterloo production-effect research, the 2024 reading-aloud study and the 2025 retrieval practice review -->
 
 ### Accessibility by design
 Accessibility isn't a setting you have to find. It's how the app is built.
@@ -71,6 +77,12 @@ Accessibility isn't a setting you have to find. It's how the app is built.
 
 ---
 
+## Why not just use ChatGPT?
+
+You can paste a slide into a chatbot and get flashcards. That works once. Studying isn't a one-time answer; it's a habit over weeks. SnapStudy does the parts a chat window can't: it remembers every card and schedules it for the moment you're about to forget, it needs no prompting, it comes to you through reminders, the widget and Siri, and Cold Call turns studying into spoken, graded retrieval practice whose results feed that schedule. The AI is used where it's strong (reading messy slides, writing and rewording questions, judging meaning), and plain, tested code makes the decisions that need to be trusted.
+
+---
+
 ## How it works
 
 ```mermaid
@@ -79,15 +91,15 @@ flowchart LR
     B --> C[Gemini via<br/>Firebase AI Logic]
     C --> D[Draft cards<br/>you edit]
     D --> E[(Firestore)]
-    E --> F[Review session]
+    E --> F[Cold Call<br/>or review]
     F --> G[Scheduler]
     G --> E
     E --> H[Widget, Siri,<br/>Spotlight]
 ```
 
 1. **Capture.** VisionKit's document camera finds the page edges and fixes perspective. The Vision framework reads the text on the device.
-2. **Generate.** The text goes to Gemini through Firebase AI Logic with a fixed JSON schema, so every response decodes straight into Swift types. The prompt asks for one idea per card, answers of 25 words or fewer, and nothing that isn't in the source material.
-3. **Review.** The scheduler updates each card's interval and ease after every rating.
+2. **Generate.** The text goes to Gemini through Firebase AI Logic with a fixed JSON schema, so every response decodes straight into Swift types. The prompt asks for one idea per card, about one card per page, answers of 25 words or fewer, and nothing that isn't in the source material. Gemini's fast model writes a deck in about five seconds, with the bigger model as a backup. If a lecture is longer than the app can read at once, it says how much it covered.
+3. **Cold Call or review.** Gemini rewords each question so it's never asked the same way twice and grades spoken answers. The scheduler updates each card's interval and ease after every rating, spoken or tapped.
 4. **Sync.** Firestore listeners keep every device and screen up to date. The widget reads a small shared snapshot and queues its ratings for the app to apply, so it never touches the network.
 
 ---
@@ -108,7 +120,7 @@ A modified version of SM-2, the algorithm behind SuperMemo and Anki.
 The concept map is laid out with a Fruchterman-Reingold simulation written from scratch. Every node pushes every other node away, linked nodes pull together, and a weak gravity keeps clusters on screen. A cooling temperature lets the map settle, and a collision pass stops nodes from overlapping. Starting positions are seeded from a stable hash of each concept's name, so the map looks the same every time you open it.
 
 ### 3. The cold-call grading policy (`ColdCallPolicy.swift`)
-The AI grades spoken answers, but the rules that turn a grade into a rating are deterministic. An empty answer or "I don't know" skips the AI call entirely. Each card gets at most one follow-up. A wrong answer is always Again, and an answer that needed a follow-up can't score better than Hard, whatever the model says.
+The AI grades spoken answers, but the rules that turn a grade into a rating are deterministic. An empty answer or "I don't know" skips the AI call entirely. Each card gets at most one follow-up. A wrong answer is always Again, and an answer that needed a follow-up can't score better than Hard, whatever the model says. The same file decides which past wordings each card remembers and checks every reworded question against the card's answer, so a question never gives the answer away.
 
 ---
 
@@ -180,6 +192,7 @@ firestore.rules     Firestore security rules
 
 ## What's next
 
+- Cold call prep for case-method programs, MBA first and then law: upload tomorrow's case and get cold called on it tonight
 - A TestFlight beta with classmates
 - Shared class decks: one person scans Tuesday's slides and the whole section gets the deck from a link
 - A memory model fitted to your own review history, with an exam-readiness forecast
