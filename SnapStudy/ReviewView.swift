@@ -164,6 +164,13 @@ struct ReviewView: View {
             Group {
                 if dynamicTypeSize.isAccessibilitySize {
                     ScrollView { heightsContent }
+                } else if theme.isIndexCard {
+                    // A long question and answer can be taller than the screen. Then it
+                    // scrolls instead of squeezing the card and cutting the text off.
+                    ViewThatFits(in: .vertical) {
+                        heightsContent
+                        ScrollView { heightsContent }
+                    }
                 } else {
                     heightsContent
                 }

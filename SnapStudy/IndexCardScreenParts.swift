@@ -108,13 +108,14 @@ struct IndexCardDueBand: View {
 
 // MARK: - Review
 
-/// One side of the Index Card flashcard. The front shows the question over an empty
-/// ruled area; the back adds the ANSWER label and the answer on the rules.
+/// One side of the Index Card flashcard. The front shows the question over empty
+/// ruled lines; the back adds the ANSWER label and the answer on the rules.
 struct IndexCardFace: View {
     let card: Card
     let showsAnswer: Bool
     @Environment(\.theme) private var theme
-    @ScaledMetric(relativeTo: .body) private var ruledHeight: CGFloat = 170
+    /// About four rules, so the front still looks like a blank index card.
+    @ScaledMetric(relativeTo: .body) private var ruledHeight: CGFloat = 136
 
     var body: some View {
         RuledCard(minRuledHeight: ruledHeight) {
@@ -123,14 +124,21 @@ struct IndexCardFace: View {
                 .font(theme.display(24, relativeTo: .title2, weight: .bold))
                 .tracking(-0.3)
                 .foregroundStyle(theme.textPrimary)
+                // Never cut a long question off; the card grows instead.
+                .fixedSize(horizontal: false, vertical: true)
                 // Room on the right for the pencil and flag in the corner.
                 .padding(.trailing, 56)
         } ruled: {
-            if showsAnswer {
+            // The question side lays the answer out invisibly, so both sides are exactly
+            // the same height: the flip never changes the card's size, and the pencil
+            // in the corner lines up on both sides.
+            Group {
                 IndexCardLabel("ANSWER", kind: .answer)
                     .ruledRow()
                 RuledText(card.back)
             }
+            .opacity(showsAnswer ? 1 : 0)
+            .accessibilityHidden(!showsAnswer)
         }
     }
 }
@@ -195,6 +203,15 @@ private struct IndexCardFacePreview: View {
     IndexCardFacePreview()
         .environment(\.theme, .indexCard)
         .preferredColorScheme(.light)
+}
+
+#Preview("Review card long text") {
+    IndexCardFace(card: Card(id: "long", deckId: "deck",
+                             front: "How does drastically increasing sample size affect hypothesis testing and statistical significance, even when the real effect is tiny?",
+                             back: "A huge sample makes even a trivial difference statistically significant, so a small p-value no longer means the effect matters in practice. Check the effect size, not just the p-value."),
+                  showsAnswer: true)
+        .padding(20)
+        .environment(\.theme, .indexCard)
 }
 
 #Preview("Review card dark") {
