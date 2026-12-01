@@ -157,7 +157,7 @@ struct HeightsSessionComplete: View {
             Spacer()
             Image(systemName: "checkmark.seal.fill")
                 .font(.system(size: 72))
-                .foregroundStyle(theme.accent)
+                .foregroundStyle(theme.isIndexCard ? theme.success : theme.accent)
                 .accessibilityHidden(true)
             Text(title)
                 .font(theme.display(30, relativeTo: .largeTitle, weight: .bold))

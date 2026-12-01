@@ -47,11 +47,12 @@ struct NewDeckView: View {
                     collectView
                 case .reading:
                     WorkingView(
-                        message: pages.count == 1 ? "Reading 1 page…" : "Reading \(pages.count) pages…",
+                        message: theme.isIndexCard ? "Reading your pages…"
+                            : (pages.count == 1 ? "Reading 1 page…" : "Reading \(pages.count) pages…"),
                         pages: pages
                     )
                 case .generating:
-                    WorkingView(message: "Writing flashcards…", pages: pages)
+                    WorkingView(message: theme.isIndexCard ? "Writing your cards…" : "Writing flashcards…", pages: pages)
                 case .reviewing:
                     reviewView
                 case .failed(let message):
@@ -373,9 +374,15 @@ struct WorkingView: View {
 
             ProgressView()
                 .controlSize(.large)
-            Text(message)
-                .font(theme.display(20, relativeTo: .headline, weight: .italic))
-                .foregroundStyle(theme.textPrimary)
+            if theme.isIndexCard {
+                Text(message)
+                    .font(theme.text(.headline))
+                    .foregroundStyle(theme.textMuted)
+            } else {
+                Text(message)
+                    .font(theme.display(20, relativeTo: .headline, weight: .italic))
+                    .foregroundStyle(theme.textPrimary)
+            }
             Text("This usually takes about 10 seconds.")
                 .font(theme.text(.footnote))
                 .foregroundStyle(theme.textMuted)

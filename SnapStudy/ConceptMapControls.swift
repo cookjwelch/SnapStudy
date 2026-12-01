@@ -35,7 +35,7 @@ struct ConceptMapFilterBar: View {
                 .font(theme.text(.subheadline))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
-                .background(isOn ? theme.accent.opacity(0.25) : Color.gray.opacity(0.12), in: Capsule())
+                .background(isOn ? theme.decoration.opacity(0.25) : Color.gray.opacity(0.12), in: Capsule())
                 .foregroundStyle(isOn ? theme.textAccent : Color.primary)
         }
         .buttonStyle(.plain)
@@ -63,7 +63,7 @@ struct ConceptMapLegend: View {
                             path.move(to: CGPoint(x: 0, y: 5))
                             path.addLine(to: CGPoint(x: 18, y: 5))
                         }
-                        .stroke(theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                        .stroke(theme.decoration, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                         .frame(width: 18, height: 10)
                         Text("Links two courses")
                     }

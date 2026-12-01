@@ -239,7 +239,7 @@ struct ConceptMapCanvas: View {
                 || (crossCourseOnly && !crossCourse)
             let dimmed = filteredOut || (highlighted != nil && !touchesSelection)
             if crossCourse {
-                canvas.stroke(path, with: .color(theme.accent.opacity(dimmed ? 0.1 : 0.8)),
+                canvas.stroke(path, with: .color(theme.decoration.opacity(dimmed ? 0.1 : 0.8)),
                               style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
             } else {
                 canvas.stroke(path, with: .color(.gray.opacity(dimmed ? 0.06 : (touchesSelection ? 0.7 : 0.3))),

@@ -47,7 +47,7 @@ SnapStudy/
   Services/UsageLimiter.swift     Daily AI limits per user in users/{uid}/usage/{day} (rules pure, tested)
   Services/AnalyticsService.swift Typed analytics events, once-a-day active_day, opt-out (rules pure, tested)
   Models/CardFlag.swift           FlagReason and the CardFeedback report (Foundation only, tested)
-  App/AppFont.swift               Font.app(): Atkinson Hyperlegible for the default (Classic) look, scales with Dynamic Type
+  App/AppFont.swift               Font.app(): Atkinson Hyperlegible for Classic, and Index Card when switched on; scales with Dynamic Type
   Views/EditCardSheet.swift       Edit a card's question and answer from review or Cold Call (schedule untouched)
   Views/FlagCardSheet.swift       Flag a bad card, then edit, delete or keep it
   Views/WelcomeView.swift         First screen: Try it now (guest) or I have an account
@@ -61,10 +61,14 @@ SnapStudy/
   Views/ReminderSettingsView.swift Reminder on/off toggle and time picker (@AppStorage)
   Views/SettingsView.swift        Settings sheet: Appearance, Labs toggles (Concept Map, Siri and Widgets), privacy, delete account
   App/Labs.swift                  LabsKey: @AppStorage keys for the Labs flags (default off)
-  App/ThemeChoice.swift           Appearance choice (Classic, Heights, always light) and light or night (pure, tested, shared with the widget)
+  App/ThemeChoice.swift           Appearance choice (Index Card, Classic, Heights, always light), light or night, Atkinson toggle key (pure, tested, shared with the widget)
   App/HeightsPalette.swift        Heights colors as hex plus the WCAG contrast check (pure, tested)
-  App/Theme.swift                 Theme tokens, .classic and .heights values, @Environment(\.theme)
+  App/IndexCardPalette.swift      Index Card colors (light and night) as hex, the default look (pure, tested)
+  App/Theme.swift                 Theme tokens, .indexCard, .classic and .heights values, @Environment(\.theme)
   Views/ThemeComponents.swift     ThemedCard, ThemedHeader, ThemedSectionLabel, rating and primary button styles
+  Views/IndexCardComponents.swift RuledCard, SpeechCard (icon tail), DeckCard, HeaderBand, pill and scan buttons, with previews
+  Services/RuledLayout.swift      Ruled-line math so answer text sits on the rules (pure, tested)
+  Views/IndexCardScreenParts.swift Index Card home band and due card, review card face, Cold Call top bar
   Models/ConceptMap.swift         ConceptNode, ConceptLink, ConceptMap (Phase A)
   Services/ForceLayout.swift      Hand-written force-directed graph layout (pure, tested)
   Services/ConceptMapBuilder.swift Two Gemini passes: concepts per deck, then merges and links
@@ -116,6 +120,7 @@ SnapStudyTests/
   StudySnapshotTests.swift
   IntentRepliesTests.swift
   ThemeTests.swift
+  RuledLayoutTests.swift
   GuestFlowTests.swift
   AccountDeletionTests.swift
   UsageLimiterTests.swift
@@ -208,11 +213,11 @@ The starter code for week 1 and most of week 2 was written outside Xcode and has
 - [x] PDF import with fileImporter and PDFKit, using the same pipeline.
 - [x] When a page has very little text (a diagram slide), send the image itself to Gemini instead of the OCR text.
 - [x] Practice mode that quizzes all cards in a deck without changing their schedules.
-- [ ] A home screen widget showing cards due. This needs an App Group and shared storage, so it is harder than it looks.
+- [x] A home screen widget showing cards due. This needs an App Group and shared storage, so it is harder than it looks.
 
 ### Demo prep
 - [ ] A demo account with two or three decks that have a week of review history, so the scheduling is visible.
-- [ ] A fresh page ready to scan live in front of the class.
+- [x] A fresh page ready to scan live in front of the class. (Demo/live-scan-slide.pdf, print it.)
 - [ ] A backup screen recording in case the Wi-Fi fails.
 
 ## How to work with me

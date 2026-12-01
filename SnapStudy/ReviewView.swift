@@ -152,7 +152,8 @@ struct ReviewView: View {
         .animation(.easeInOut(duration: 0.2), value: showAnswer)
     }
 
-    /// The Heights look: maroon header band, ivory page, the card with its gold bar.
+    /// The Heights and Index Card looks: a header band in the brand color, the page
+    /// color behind, and the themed card.
     private var heightsBody: some View {
         VStack(spacing: 0) {
             HeightsReviewHeader(
@@ -163,6 +164,13 @@ struct ReviewView: View {
             Group {
                 if dynamicTypeSize.isAccessibilitySize {
                     ScrollView { heightsContent }
+                } else if theme.isIndexCard {
+                    // A long question and answer can be taller than the screen. Then it
+                    // scrolls instead of squeezing the card and cutting the text off.
+                    ViewThatFits(in: .vertical) {
+                        heightsContent
+                        ScrollView { heightsContent }
+                    }
                 } else {
                     heightsContent
                 }
@@ -186,7 +194,10 @@ struct ReviewView: View {
                 FlashcardView(card: card, showAnswer: $showAnswer)
                     .id(card.id)
                     .overlay(alignment: .topTrailing) { cornerButtons(for: card) }
-                    .overlay { HeightsShimmer(trigger: shimmerCount) }
+                    .overlay {
+                        // The gold glint belongs to Heights' gold bar.
+                        if theme.isHeights { HeightsShimmer(trigger: shimmerCount) }
+                    }
 
                 Spacer(minLength: 0)
 
@@ -209,9 +220,17 @@ struct ReviewView: View {
                         }
                         .themedPrimaryButton()
                     }
-                    Text(session.isPractice ? "Keep climbing" : "Keep climbing · \(store.dueCards().count) due today")
-                        .font(theme.display(15, relativeTo: .subheadline, weight: .italic))
-                        .foregroundStyle(theme.textMuted)
+                    if theme.isIndexCard {
+                        if !session.isPractice {
+                            Text("\(store.dueCards().count) due today")
+                                .font(theme.text(.subheadline))
+                                .foregroundStyle(theme.textMuted)
+                        }
+                    } else {
+                        Text(session.isPractice ? "Keep climbing" : "Keep climbing · \(store.dueCards().count) due today")
+                            .font(theme.display(15, relativeTo: .subheadline, weight: .italic))
+                            .foregroundStyle(theme.textMuted)
+                    }
                 }
             } else if didLoad {
                 HeightsSessionComplete(
@@ -392,24 +411,38 @@ struct FlashcardView: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        // The card is as tall as its longer side. At the largest text sizes, pin the text
-        // to the top so a short question doesn't start halfway down the screen.
-        ZStack(alignment: dynamicTypeSize.isAccessibilitySize ? .top : .center) {
-            side(showingAnswer: false)
-                .opacity(showAnswer ? 0 : 1)
-            side(showingAnswer: true)
-                .opacity(showAnswer ? 1 : 0)
-                .rotation3DEffect(.degrees(reduceMotion ? 0 : 180), axis: (x: 0, y: 1, z: 0))
-        }
-        .rotation3DEffect(.degrees(showAnswer && !reduceMotion ? 180 : 0), axis: (x: 0, y: 1, z: 0))
-        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.45), value: showAnswer)
-        .onTapGesture { showAnswer.toggle() }
+        cardSides
+            .onTapGesture { showAnswer.toggle() }
         // VoiceOver reads only the side that is showing, never the hidden answer.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(showAnswer ? "Answer: \(card.back)" : "Question: \(card.front)")
         .accessibilityHint(showAnswer ? "Double tap to show the question." : "Double tap to show the answer.")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { showAnswer.toggle() }
+    }
+
+    /// Index Card at the largest text sizes shows only the side that's up, fading between
+    /// them, so the question side isn't as tall as a long answer with blank space below.
+    @ViewBuilder
+    private var cardSides: some View {
+        if theme.isIndexCard && dynamicTypeSize.isAccessibilitySize {
+            side(showingAnswer: showAnswer)
+                .id(showAnswer)
+                .transition(.opacity)
+                .animation(.easeInOut(duration: 0.2), value: showAnswer)
+        } else {
+            // The card is as tall as its longer side. At the largest text sizes, pin the text
+            // to the top so a short question doesn't start halfway down the screen.
+            ZStack(alignment: dynamicTypeSize.isAccessibilitySize ? .top : .center) {
+                side(showingAnswer: false)
+                    .opacity(showAnswer ? 0 : 1)
+                side(showingAnswer: true)
+                    .opacity(showAnswer ? 1 : 0)
+                    .rotation3DEffect(.degrees(reduceMotion ? 0 : 180), axis: (x: 0, y: 1, z: 0))
+            }
+            .rotation3DEffect(.degrees(showAnswer && !reduceMotion ? 180 : 0), axis: (x: 0, y: 1, z: 0))
+            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.45), value: showAnswer)
+        }
     }
 
     /// Classic shows one label and text per side. Heights repeats the question
@@ -422,6 +455,8 @@ struct FlashcardView: View {
             } else {
                 face(label: "QUESTION", text: card.front)
             }
+        } else if theme.isIndexCard {
+            IndexCardFace(card: card, showsAnswer: showingAnswer)
         } else {
             HeightsCardFace(card: card, showsAnswer: showingAnswer)
         }

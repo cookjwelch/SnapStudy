@@ -1,15 +1,41 @@
 import Testing
 import Foundation
+import SwiftUI
 @testable import SnapStudy
 
 struct ThemeChoiceTests {
-    @Test func classicIsTheDefault() {
-        #expect(ThemeChoice(stored: nil) == .classic)
+    @Test func indexCardIsTheDefaultForFreshInstalls() {
+        #expect(ThemeChoice(stored: nil) == .indexCard)
     }
 
-    @Test func unknownStoredValuesFallBackToClassic() {
-        #expect(ThemeChoice(stored: "") == .classic)
-        #expect(ThemeChoice(stored: "neon") == .classic)
+    @Test func indexCardIsFirstInThePicker() {
+        #expect(ThemeChoice.allCases.first == .indexCard)
+        #expect(ThemeChoice.indexCard.title == "Index Card")
+    }
+
+    /// Someone who already picked a look keeps it when the default changes.
+    @Test func aStoredChoiceIsKept() {
+        #expect(ThemeChoice(stored: "classic") == .classic)
+        #expect(ThemeChoice(stored: "heights") == .heights)
+        #expect(ThemeChoice(stored: "heightsAlwaysLight") == .heightsAlwaysLight)
+    }
+
+    @Test func unknownStoredValuesFallBackToTheDefault() {
+        #expect(ThemeChoice(stored: "") == .indexCard)
+        #expect(ThemeChoice(stored: "neon") == .indexCard)
+    }
+
+    @Test func indexCardFollowsDarkMode() {
+        #expect(ThemeChoice.indexCard.variant(isDark: false) == .indexCardLight)
+        #expect(ThemeChoice.indexCard.variant(isDark: true) == .indexCardNight)
+    }
+
+    /// Index Card is SF Pro unless Atkinson Hyperlegible is switched on. The switch never touches Classic or Heights.
+    @Test func hyperlegibleOnlyChangesIndexCard() {
+        #expect(Theme.resolve(.indexCard, colorScheme: .light).fontFamily == .system)
+        #expect(Theme.resolve(.indexCard, colorScheme: .dark, hyperlegible: true).fontFamily == .atkinson)
+        #expect(Theme.resolve(.classic, colorScheme: .light, hyperlegible: false).fontFamily == .atkinson)
+        #expect(Theme.resolve(.heights, colorScheme: .light, hyperlegible: true).fontFamily == .playfair)
     }
 
     @Test func storedValuesRoundTrip() {
@@ -40,7 +66,7 @@ struct ThemeChoiceTests {
         }
         // Nothing stored yet: the widget still gets a valid choice.
         SharedDefaults.mirrorTheme(from: app, to: shared)
-        #expect(shared.string(forKey: ThemeChoice.storageKey) == "classic")
+        #expect(shared.string(forKey: ThemeChoice.storageKey) == "indexCard")
 
         app.set(ThemeChoice.heights.rawValue, forKey: ThemeChoice.storageKey)
         SharedDefaults.mirrorTheme(from: app, to: shared)
@@ -63,6 +89,26 @@ struct HeightsContrastTests {
         for pair in palette.textPairs {
             let ratio = Contrast.ratio(pair.foreground, pair.background)
             #expect(ratio >= 4.5, "\(pair.name) is only \(String(format: "%.2f", ratio)):1")
+        }
+    }
+}
+
+struct IndexCardContrastTests {
+    /// Every text color in Index Card reads at 4.5:1 or better on what it sits on.
+    @Test(arguments: [IndexCardPalette.light, IndexCardPalette.night])
+    func everyTextPairPassesWCAG(palette: IndexCardPalette) {
+        for pair in palette.textPairs {
+            let ratio = Contrast.ratio(pair.foreground, pair.background)
+            #expect(ratio >= 4.5, "\(pair.name) is only \(String(format: "%.2f", ratio)):1")
+        }
+    }
+
+    /// The widget draws Index Card from the same colors, so its text pairs pass too.
+    @Test(arguments: [IndexCardPalette.light, IndexCardPalette.night])
+    func widgetColorsPassWCAG(palette: IndexCardPalette) {
+        for pair in palette.widgetPalette.textPairs {
+            let ratio = Contrast.ratio(pair.foreground, pair.background)
+            #expect(ratio >= 4.5, "widget \(pair.name) is only \(String(format: "%.2f", ratio)):1")
         }
     }
 }

@@ -49,11 +49,13 @@ struct RootView: View {
     @AppStorage(LabsKey.coldCall) private var coldCallEnabled = false
     @AppStorage(LabsKey.conceptMap) private var conceptMapEnabled = false
     @AppStorage(ThemeChoice.storageKey) private var themeChoice = ThemeChoice.defaultChoice.rawValue
+    @AppStorage(ThemeChoice.hyperlegibleKey) private var hyperlegible = false
     @Environment(\.colorScheme) private var colorScheme
     /// True after "I have an account" on the welcome screen.
     @State private var wantsLogin = false
 
     private var appearance: ThemeChoice { ThemeChoice(stored: themeChoice) }
+    private var theme: Theme { Theme.resolve(appearance, colorScheme: colorScheme, hyperlegible: hyperlegible) }
 
     /// Everything the reminders depend on. When any of it changes, they get rescheduled.
     private struct ReminderInputs: Equatable {
@@ -122,12 +124,12 @@ struct RootView: View {
         }
         // The Appearance choice. Set last so every screen, sheet and cover gets it.
         // "Heights: always light" also keeps the system parts (lists, sheets) light.
-        .environment(\.theme, Theme.resolve(appearance, colorScheme: colorScheme))
-        // Atkinson Hyperlegible for everything that doesn't pick its own font, in the
-        // default (Classic) look only. Heights keeps its own fonts.
-        .font(appearance == .classic ? Font.app(.body) : nil)
-        // Heights tints links, toggles and icons maroon (gold at night). Classic keeps the accent color.
-        .tint(appearance == .classic ? nil : Theme.resolve(appearance, colorScheme: colorScheme).textAccent)
+        .environment(\.theme, theme)
+        // Atkinson Hyperlegible for everything that doesn't pick its own font, in Classic
+        // and in Index Card when it's switched on. Otherwise SF Pro (Heights keeps its own fonts).
+        .font(theme.fontFamily == .atkinson ? Font.app(.body) : nil)
+        // Heights and Index Card tint links, toggles and icons in their brand color. Classic keeps the accent color.
+        .tint(theme.isClassic ? nil : theme.textAccent)
         .preferredColorScheme(appearance == .heightsAlwaysLight ? .light : nil)
         .onChange(of: themeChoice, initial: true) {
             SharedDefaults.mirrorTheme()

@@ -108,10 +108,12 @@ struct SettingsView: View {
     }
 }
 
-/// Classic or Heights. The change applies to the whole app right away.
+/// Index Card, Classic or Heights. The change applies to the whole app right away.
 struct AppearanceSection: View {
     @AppStorage(ThemeChoice.storageKey) private var themeChoice = ThemeChoice.defaultChoice.rawValue
+    @AppStorage(ThemeChoice.hyperlegibleKey) private var hyperlegible = false
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.theme) private var theme
 
     /// The picker works with ThemeChoice; storage keeps the raw text.
     private var selection: Binding<ThemeChoice> {
@@ -135,10 +137,22 @@ struct AppearanceSection: View {
             }
             .pickerStyle(.inline)
             .labelsHidden()
+            // Classic always uses Atkinson Hyperlegible and Heights keeps its own fonts,
+            // so the switch only shows for Index Card.
+            if selection.wrappedValue == .indexCard {
+                Toggle(isOn: $hyperlegible) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Atkinson Hyperlegible")
+                        Text("A font designed so similar letters are easy to tell apart, for low vision readers.")
+                            .font(theme.text(.footnote))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
         } header: {
             Text("Appearance")
         } footer: {
-            Text("Heights follows dark mode unless you pick always light.")
+            Text("Index Card and Heights follow dark mode, unless you pick Heights: always light.")
         }
         .themedRow(.plain)
     }
@@ -148,6 +162,11 @@ struct AppearanceSection: View {
 struct ThemeSwatch: View {
     let theme: Theme
 
+    /// Classic's colors are the accent color, which takes on the current look's tint.
+    /// The swatch reads the app's own accent color so Classic always shows as itself.
+    private var brand: Color { theme.isClassic ? Color("AccentColor") : theme.primary }
+    private var bar: Color { theme.isClassic ? Color("AccentColor") : theme.accent }
+
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 6)
@@ -155,14 +174,14 @@ struct ThemeSwatch: View {
             VStack(spacing: 3) {
                 VStack(spacing: 0) {
                     Rectangle()
-                        .fill(theme.accent)
+                        .fill(bar)
                         .frame(height: 2)
                     Rectangle()
                         .fill(theme.surface)
                 }
                 .clipShape(.rect(cornerRadius: 2))
                 RoundedRectangle(cornerRadius: 2)
-                    .fill(theme.primary)
+                    .fill(brand)
                     .frame(height: 5)
             }
             .padding(4)

@@ -135,6 +135,7 @@
           "inclusions": [
             "AppFont.swift",
             "HeightsPalette.swift",
+            "IndexCardPalette.swift",
             "StudySnapshot.swift",
             "ThemeChoice.swift",
             "WidgetIntents.swift",

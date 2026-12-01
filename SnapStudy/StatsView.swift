@@ -68,7 +68,7 @@ struct StageChart: View {
                 AxisMarks { AxisValueLabel() }
             } else if !theme.isClassic {
                 AxisMarks { _ in
-                    AxisGridLine().foregroundStyle(theme.accent.opacity(0.3))
+                    AxisGridLine().foregroundStyle(theme.gridLine)
                     AxisValueLabel()
                 }
             }
@@ -128,7 +128,7 @@ struct ReviewsChart: View {
                 .chartYAxis {
                     if !theme.isClassic {
                         AxisMarks { _ in
-                            AxisGridLine().foregroundStyle(theme.accent.opacity(0.3))
+                            AxisGridLine().foregroundStyle(theme.gridLine)
                             AxisValueLabel()
                         }
                     } else {
