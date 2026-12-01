@@ -1,6 +1,7 @@
 import AVFoundation
 import FirebaseAILogic
 import Observation
+import Synchronization
 
 /// Labs (experimental): the professor speaks with a natural Gemini voice.
 ///
@@ -73,8 +74,21 @@ final class NaturalSpeechIO: SpeechIO {
         let sampleRate: Double
     }
 
+    /// When the voice model last said its rate limit was reached, shared by every session.
+    /// Set from background fetches too, so it is guarded by a lock.
+    nonisolated private static let quotaHitAt = Mutex<Date?>(nil)
+
+    /// Records a quota error, so the iPhone voice reads the next lines right away
+    /// instead of trying the natural voice (twice) for every line.
+    nonisolated private static func noteError(_ error: Error) {
+        guard SpeechAudio.isQuotaExceeded(String(describing: error)) else { return }
+        print("😡 ERROR: the natural voice reached its rate limit, using the iPhone voice for a minute")
+        quotaHitAt.withLock { $0 = .now }
+    }
+
     private var useSystemVoice: Bool {
         !playerReady || failures >= Self.failuresBeforeGivingUp
+            || SpeechAudio.stillOverQuota(since: Self.quotaHitAt.withLock { $0 })
     }
 
     // MARK: Session
@@ -150,8 +164,10 @@ final class NaturalSpeechIO: SpeechIO {
         // Lines that weren't prefetched (feedback and follow-ups) are streamed, so they
         // start as soon as the first audio arrives.
         if await stream(text) { return true }
-        // Streaming didn't work, so try one whole-line request.
+        // Streaming didn't work, so try one whole-line request, unless the rate limit
+        // was the reason (another request would only fail too).
         guard !stopRequested else { return true }
+        guard !useSystemVoice else { return false }
         let model = model
         let fetch = Task { await Self.fetchWhole(text, with: model) }
         fetchTask = fetch
@@ -195,6 +211,7 @@ final class NaturalSpeechIO: SpeechIO {
                 }
             } catch {
                 print("😡 ERROR: \(error) streaming natural voice audio")
+                Self.noteError(error)
                 // Keep whatever already played. With no audio at all, the iPhone voice takes over.
                 if assembler == nil { return false }
             }
@@ -308,6 +325,7 @@ final class NaturalSpeechIO: SpeechIO {
             return SpokenAudio(data: audio.data, sampleRate: sampleRate(from: audio.mimeType))
         } catch {
             print("😡 ERROR: \(error) prefetching natural voice audio")
+            noteError(error)
             return nil
         }
     }

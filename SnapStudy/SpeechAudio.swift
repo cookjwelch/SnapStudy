@@ -122,6 +122,27 @@ enum SpeechAudio {
     }
 }
 
+extension SpeechAudio {
+    /// True when an AI error is the voice model's rate limit (HTTP 429, "quota
+    /// exceeded"). Retrying then only adds silence, so the iPhone voice takes over.
+    static func isQuotaExceeded(_ errorText: String) -> Bool {
+        let text = errorText.lowercased()
+        return text.contains("429") || text.contains("resource_exhausted") || text.contains("resourceexhausted")
+            || text.contains("quota exceeded") || text.contains("exceeded your current quota")
+    }
+
+    /// After a quota error the iPhone voice is used for this long. The per-minute limit
+    /// resets within a minute; if the daily limit was hit, the natural voice is tried
+    /// again only once a minute, which costs one quick failed request.
+    static let quotaCooldown: TimeInterval = 60
+
+    /// True while the voice should stay on the iPhone voice after a quota error.
+    static func stillOverQuota(since hit: Date?, now: Date = .now) -> Bool {
+        guard let hit else { return false }
+        return now.timeIntervalSince(hit) < quotaCooldown
+    }
+}
+
 /// Turns a stream of audio pieces into what actually plays. The newest audio is
 /// held back, so when the stream ends the whole ending can still be trimmed and
 /// faded. Used by the natural voice and by the debug static check. Pure, tested.

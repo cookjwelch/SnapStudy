@@ -143,4 +143,24 @@ struct StreamAssemblerTests {
         #expect(pieces.count == 1)
         #expect(pieces[0].count > 0)
     }
+
+}
+
+/// The natural voice's rate-limit safeguard.
+struct VoiceQuotaTests {
+    @Test func rateLimitErrorsAreRecognized() {
+        // The text Firebase AI Logic gives for the voice model's rate limit.
+        let quota = "internalError(underlying: BackendError(httpResponseCode: 429, message: \"You exceeded your current quota\", status: RPCStatus.resourceExhausted))"
+        #expect(SpeechAudio.isQuotaExceeded(quota))
+        #expect(SpeechAudio.isQuotaExceeded("Quota exceeded for metric: generate_requests_per_model"))
+        #expect(!SpeechAudio.isQuotaExceeded("The request timed out."))
+        #expect(!SpeechAudio.isQuotaExceeded("App attestation failed."))
+    }
+
+    @Test func theIPhoneVoiceIsUsedForAMinuteAfterARateLimit() {
+        let hit = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(!SpeechAudio.stillOverQuota(since: nil, now: hit))
+        #expect(SpeechAudio.stillOverQuota(since: hit, now: hit.addingTimeInterval(30)))
+        #expect(!SpeechAudio.stillOverQuota(since: hit, now: hit.addingTimeInterval(61)))
+    }
 }
