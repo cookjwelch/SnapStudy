@@ -65,8 +65,16 @@ final class ColdCallSession: Identifiable {
     private(set) var voiceAvailable = false
     /// A short note about a fallback, like switching to typing.
     private(set) var notice: String?
-    /// True after a typed answer or a manual rating. Spoken turns move on by themselves.
+    /// True once the professor has finished the last feedback for a card and the
+    /// session is waiting for Next.
     private(set) var isWaitingForNext = false
+    /// True while the professor reads the last feedback for a card. Next works then
+    /// too: it cuts the feedback short and moves on.
+    private(set) var isReadingFinalFeedback = false
+
+    /// Next shows (and works) during the final feedback and after it, but not during
+    /// the feedback before a follow-up question.
+    var canGoToNext: Bool { isReadingFinalFeedback || isWaitingForNext }
     /// True while Gemini writes a new wording for "Ask it another way".
     private(set) var isRewording = false
     /// Rewordings used on this card, capped by ColdCallPolicy.maxRewordsPerCard.
@@ -88,6 +96,7 @@ final class ColdCallSession: Identifiable {
     @ObservationIgnored private var typingChosen = false
     @ObservationIgnored private var typingRequested = false
     @ObservationIgnored private var rewordRequested = false
+    @ObservationIgnored private var skippedFeedback = false
     @ObservationIgnored private var listenFailures = 0
     @ObservationIgnored private var holdActive = false
     @ObservationIgnored private var answerContinuation: CheckedContinuation<String?, Never>?
@@ -240,10 +249,14 @@ final class ColdCallSession: Identifiable {
         feedback = grade?.feedback ?? ""
         shownGrade = grade
         phase = .feedback
+        // Next is live while the professor talks, for anyone who doesn't want to wait.
+        skippedFeedback = false
+        isReadingFinalFeedback = true
         await speech.speak(feedback)
-        // Every answer waits for the student to tap Next, so there is time to read and
-        // absorb the feedback. The next question is already being prepared meanwhile.
-        await awaitNext()
+        isReadingFinalFeedback = false
+        // Otherwise every answer waits for the student to tap Next, so there is time to read
+        // and absorb the feedback. The next question is already being prepared meanwhile.
+        if !skippedFeedback { await awaitNext() }
     }
 
     /// One new wording that avoids the current one and the card's saved history.
@@ -448,7 +461,13 @@ final class ColdCallSession: Identifiable {
     }
 
     func next() {
-        nextContinuation?.resume()
-        nextContinuation = nil
+        if let nextContinuation {
+            nextContinuation.resume()
+            self.nextContinuation = nil
+        } else if isReadingFinalFeedback {
+            // Tapped while the professor is still talking: stop the voice and move on.
+            skippedFeedback = true
+            speech.stopSpeaking()
+        }
     }
 }

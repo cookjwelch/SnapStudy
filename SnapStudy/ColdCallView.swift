@@ -395,9 +395,11 @@ private struct ColdCallTurnControls: View {
                     }
                 }
             case .feedback:
-                // While the professor is still speaking the button keeps its space but is
-                // hidden, so neither a tap nor a VoiceOver swipe lands on a dead button.
-                if session.isWaitingForNext {
+                // Next shows as soon as the professor starts the final feedback, so nobody has
+                // to wait it out; tapping it stops the voice. During the feedback before a
+                // follow-up it keeps its space but is hidden, since the follow-up comes next.
+                // VoiceOver focus only moves here after the voice finishes (see moveFocus).
+                if session.canGoToNext {
                     nextButton
                         .accessibilityFocused(focus, equals: .next)
                 } else {
