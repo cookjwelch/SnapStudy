@@ -186,7 +186,7 @@ firestore.rules     Firestore security rules
 - Decks, cards and review history are stored in Firestore under your account, and only you can read them.
 - Anonymous usage counts (like decks made and reviews finished) never include your cards, deck names or email, and you can turn them off in Settings.
 - Delete your account and everything in it from Settings at any time.
-- Read the full [privacy policy](PRIVACY.md).
+- Read the full [privacy policy](https://gist.github.com/cookjwelch/24c7ecb1872c068f5a961cda6f5db09c).
 
 ---
 
