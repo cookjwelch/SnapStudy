@@ -33,8 +33,22 @@ enum CardGenerator {
     /// which would leave the user staring at a spinner when Gemini is busy.
     static let requestTimeout: TimeInterval = 30
 
-    /// Keeps requests fast and cheap. Roughly 8 to 10 dense slides.
-    static let maxInputCharacters = 15_000
+    /// How much text one deck reads: enough for a typical 50-slide lecture, while
+    /// requests stay fast and cheap. Anything past this is left out, and the draft
+    /// screen says so.
+    static let maxInputCharacters = 40_000
+
+    /// Cards per deck: about one per page, at least 12 and at most 20, so a long
+    /// lecture doesn't come back as a thin deck.
+    static func cardLimit(pageCount: Int) -> Int {
+        min(20, max(12, pageCount))
+    }
+
+    /// The share of the text that made it into the deck, or nil when all of it did.
+    static func coverage(ofCharacters count: Int) -> Double? {
+        guard count > maxInputCharacters else { return nil }
+        return Double(maxInputCharacters) / Double(count)
+    }
 
     /// The JSON shape we require back. Fields are required by default.
     private static let schema = Schema.object(
@@ -88,6 +102,7 @@ enum CardGenerator {
 
         Rules:
         - Write up to \(maxCards) cards. Fewer is fine if the material is short.
+        - Spread the cards across the whole material, roughly in proportion to how much each part covers. Don't bunch them at the beginning.
         - Each card tests one idea: a key concept, definition, formula, framework, or cause and effect.
         - "front" is a clear question or prompt. "back" is the answer in 25 words or fewer.
         - Prefer questions that require understanding over trivia.

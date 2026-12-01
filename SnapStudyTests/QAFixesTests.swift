@@ -42,4 +42,19 @@ struct QAFixesTests {
         context.draw(cgImage, in: CGRect(x: -x, y: y - cgImage.height + 1, width: cgImage.width, height: cgImage.height))
         return (CGFloat(data[0]) / 255, CGFloat(data[1]) / 255, CGFloat(data[2]) / 255)
     }
+
+    /// About one card per page, from 12 up to 20, so a long lecture isn't a thin deck.
+    @Test func longLecturesGetMoreCards() {
+        #expect(CardGenerator.cardLimit(pageCount: 1) == 12)
+        #expect(CardGenerator.cardLimit(pageCount: 15) == 15)
+        #expect(CardGenerator.cardLimit(pageCount: 50) == 20)
+    }
+
+    /// Text past the limit is reported, never dropped silently.
+    @Test func cutMaterialIsReported() {
+        #expect(CardGenerator.coverage(ofCharacters: 20_000) == nil)
+        #expect(CardGenerator.coverage(ofCharacters: CardGenerator.maxInputCharacters) == nil)
+        let coverage = CardGenerator.coverage(ofCharacters: CardGenerator.maxInputCharacters * 2)
+        #expect(coverage == 0.5)
+    }
 }

@@ -206,6 +206,17 @@ struct NewDeckView: View {
 
     private var reviewView: some View {
         Form {
+            // Very long material is cut at the generator's limit. Say so, instead of
+            // leaving the back half silently out of the deck.
+            if let coverage = CardGenerator.coverage(ofCharacters: recognizedText.count) {
+                Section {
+                    Label("This was a lot of material, so these cards cover about the first \(Int((coverage * 100).rounded()))%. Make a second deck from the remaining pages to cover the rest.",
+                          systemImage: "info.circle")
+                        .font(theme.text(.footnote))
+                        .foregroundStyle(theme.textMuted)
+                }
+                .themedRow(.plain)
+            }
             Section("Deck Title") {
                 TextField("Title", text: $title)
                     .themedRow()
@@ -333,7 +344,8 @@ struct NewDeckView: View {
     private func generate() async {
         phase = .generating
         do {
-            let deck = try await CardGenerator.generate(from: recognizedText, images: diagramImages)
+            let deck = try await CardGenerator.generate(from: recognizedText, images: diagramImages,
+                                                        maxCards: CardGenerator.cardLimit(pageCount: pages.count))
             if title.isEmpty { title = deck.title }
             drafts = deck.cards
             originalDrafts = deck.cards
@@ -397,7 +409,7 @@ struct WorkingView: View {
                     .font(theme.display(20, relativeTo: .headline, weight: .italic))
                     .foregroundStyle(theme.textPrimary)
             }
-            Text("This usually takes about 10 seconds.")
+            Text(pages.count > 8 ? "Longer material can take up to a minute." : "This usually takes about 10 seconds.")
                 .font(theme.text(.footnote))
                 .foregroundStyle(theme.textMuted)
         }
