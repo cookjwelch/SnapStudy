@@ -56,24 +56,26 @@ One line to open with: "SnapStudy turns a photo of your notes into flashcards, t
 ## 6. Themes (Appearance in Settings)
 
 - One `Theme` value (colors, radii, fonts) goes into the SwiftUI environment. Screens read the theme and never hard-code a color.
-- Classic is the original look and the default. Heights is a maroon, gold and ivory look with Playfair Display, plus a night variant that follows dark mode.
-- A unit test checks every Heights text color for at least 4.5:1 contrast. It caught a night color that was too dark.
-- Switching themes changes the whole app and the widget at once.
+- **Index Card is the default, and it matches the app icon:** a white index card with a red line and light blue rules, on bright blue. Each deck looks like a small stack of cards, and Cold Call shows the professor's question in the icon's speech bubble.
+- **The ruled lines are drawn in code** with a SwiftUI `Canvas`. A small tested calculation (`RuledLayout`) sets the line spacing so the answer text sits exactly on the rules, like handwriting. At the largest text sizes the rules step aside so big text never collides with them.
+- Classic (the original look) and Heights (maroon, gold and ivory with Playfair Display) are still one tap away in Settings. Anyone who already picked a look keeps it.
+- Unit tests check every Index Card and Heights text color for at least 4.5:1 contrast. They caught three: a Heights night color, the red ANSWER label on the pale blue page, and a muted white on the blue Cold Call screen.
+- Switching themes changes the whole app and the widget at once. The launch screen and accent color match the icon too.
 
 ## 7. Accessibility by design
 
 Say it this way: "Accessibility isn't a setting you have to find. It's how the app is built."
 
-- **Readable by default.** Every screen uses Atkinson Hyperlegible, a typeface from the Braille Institute where letters like I, l and 1 can't be confused. Nobody has to turn on a special mode.
-- **Dynamic Type everywhere.** Text grows with the phone's text size. At the largest sizes layouts restack: the due banner stacks, the rating buttons become a 2 by 2 grid, and long screens scroll.
+- **Readable your way.** Index Card uses SF Pro, Apple's system font, and one switch under Appearance changes it to Atkinson Hyperlegible, a typeface from the Braille Institute where letters like I, l and 1 can't be confused. Classic always uses Atkinson.
+- **Dynamic Type everywhere.** Text grows with the phone's text size. At the largest sizes layouts restack: the due card's buttons stack, deck badges move under the deck name, the floating Scan button moves into the toolbar, the rating buttons become a 2 by 2 grid, and long cards scroll instead of being cut off.
 - **VoiceOver reads what matters.** The flashcard reads only the side that is showing, so the answer is never spoiled. Rating buttons say the full result ("Good. Next review in 1 day."). Deck rows read as one sentence. Charts read bar by bar. The Concept Map has a List view that works without seeing the graph.
 - **Cold Call is study without a screen.** The professor reads each question aloud, you answer out loud, and the AI grades the meaning, so a blind student can study a whole deck by voice.
   - VoiceOver focus follows the session. When the professor finishes speaking, focus moves to Answer out loud, then to the result ("Correct. Back in 6 days."), then to Next question. Nobody has to hunt for the next button.
   - With VoiceOver on, the microphone only listens after a double tap, so VoiceOver's own voice is never recorded as an answer.
   - Typing is always one tap away.
   - **No hidden switch.** Cold Call is a main feature with the natural voice on by default, and for VoiceOver users "Hey Siri, cold call me in SnapStudy" works without turning anything on.
-  - **Two swipes from launch.** Home has a "Cold call all decks" button right under the due count, and the "Decks" and "Cards" headings work with the VoiceOver rotor.
-- **Respects system settings.** Reduce Motion turns the card flip into a fade and skips the shimmer. Heights colors pass a 4.5:1 contrast unit test.
+  - **Two swipes from launch.** Home has a "Cold call me" button on the due card, right under the due count, and the "Today", "YOUR DECKS" and "Cards" headings work with the VoiceOver rotor.
+- **Respects system settings.** Reduce Motion turns the card flip into a fade and skips the shimmer. Index Card and Heights colors pass a 4.5:1 contrast unit test.
 
 **Live demo tip:** in the iPhone's Settings, go to Accessibility, then Accessibility Shortcut, and pick VoiceOver. Triple-clicking the side button then turns VoiceOver on and off on stage.
 
@@ -81,8 +83,8 @@ Say it this way: "Accessibility isn't a setting you have to find. It's how the a
 
 - Experimental features (Concept Map, Siri and Widgets) sit behind Labs toggles and are fully hidden when off. Cold Call graduated from Labs once it was stable.
 - New Firestore data only adds optional fields, so old versions keep working.
-- Tags `demo-safe-1` to `demo-safe-6` mark known-good versions to roll back to.
-- 101 unit tests cover the scheduler, graph cleanup, layout, grading rules, audio trimming, widget storage and contrast.
+- Tags `demo-safe-1` to `demo-safe-12` mark known-good versions to roll back to.
+- 143 unit tests cover the scheduler, graph cleanup, layout, grading rules, Cold Call wording history, ruled-line spacing, audio trimming, widget storage and contrast.
 
 ## Likely questions
 
@@ -93,11 +95,11 @@ Say it this way: "Accessibility isn't a setting you have to find. It's how the a
 
 ## Demo order (suggested)
 
-1. Home screen, due count, deck list. Mention the font is Atkinson Hyperlegible, on by default.
-2. Live scan of the printed slide, generate cards, edit, save.
+1. Home screen: the due card with Start review and Cold call me, and the decks as small card stacks. Point out that the look matches the app icon.
+2. Tap the round blue Scan button and scan the printed slide live, then generate, edit and save.
 3. Review a few cards and point at the interval under each button.
 4. Stats, then Concept Map and tapping a weak concept.
 5. Cold Call on one deck.
 6. **Accessibility by design (about 45 seconds):** triple-click to turn on VoiceOver, swipe through a deck row and a flashcard, then show one Cold Call turn where focus jumps to the result and Next question on its own. Triple-click to turn it off.
 7. Say "Hey Siri" or show the widget.
-8. Switch Appearance to Heights and back.
+8. Switch Appearance to Heights and back. Optionally flip the Atkinson Hyperlegible switch to show the font change.

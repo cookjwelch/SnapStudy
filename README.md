@@ -10,7 +10,7 @@ Built by Cook Welch for BZAN 8165, Prof. John Gallaugher's SwiftUI course at Bos
 <p align="center">
   <img src="docs/screenshots/home.png" width="180" alt="Home screen with cards due today">
   <img src="docs/screenshots/scan.png" width="180" alt="Scanning a page of slides">
-  <img src="docs/screenshots/review.png" width="180" alt="Review screen in the Heights theme">
+  <img src="docs/screenshots/review.png" width="180" alt="Review screen in the Index Card theme">
   <img src="docs/screenshots/concept-map.png" width="180" alt="Concept map colored by mastery">
   <img src="docs/screenshots/widget.png" width="180" alt="Interactive home screen widget">
 </p>
@@ -55,18 +55,19 @@ A professor quizzes you out loud. Each question is read in a natural Gemini voic
 
 ### Accessibility by design
 Accessibility isn't a setting you have to find. It's how the app is built.
-- **Readable by default.** Every screen uses Atkinson Hyperlegible, a typeface from the Braille Institute where letters like I, l and 1 can't be confused. No special mode to turn on.
+- **Readable your way.** One switch in Settings changes the text to Atkinson Hyperlegible, a typeface from the Braille Institute where letters like I, l and 1 can't be confused. The Classic look always uses it.
 - **Dynamic Type everywhere.** Text grows with the phone's text size, and layouts restack at the largest sizes.
 - **VoiceOver reads what matters.** Flashcards read only the side that's showing, rating buttons say the result ("Good. Next review in 1 day."), deck rows read as one sentence, charts read bar by bar, and the Concept Map has a list view that works without seeing the graph.
 - **Study without a screen.** Cold Call reads each question aloud and grades a spoken answer. VoiceOver focus follows the session, and the microphone only listens after a double tap, so VoiceOver's own voice is never recorded. "Hey Siri, cold call me in SnapStudy" works for VoiceOver users without any setup.
-- **Respects system settings.** Reduce Motion turns the card flip into a fade, and the Heights colors pass a 4.5:1 contrast check in the unit tests.
+- **Respects system settings.** Reduce Motion turns the card flip into a fade, and every theme color passes a 4.5:1 contrast check in the unit tests.
 
 ### Labs (experimental, switched on in Settings)
 - **Siri and Widgets.** Ask Siri "Quiz me on Fixed Income in SnapStudy" to open a review of that deck, or "How many cards are due in SnapStudy" for an answer without opening the app. The medium and large widgets let you reveal and rate a due card from the home screen. Decks show up in Spotlight, and the main actions are in the Shortcuts app. (The plain cards-due widget works without this switch.)
 - **Concept Map.** Reads every deck, finds the core ideas and how they connect, including links between different courses, and draws them as an interactive graph colored by how well you know each one. Tap a weak concept to study just those cards.
 
 ### Themes
-- Choose Classic or **Heights**, a maroon, gold and ivory look with a serif display face and a matching dark mode. The widget follows your choice.
+- **Index Card**, the default, matches the app icon: white index cards with a red line and light blue rules, on bright blue. The ruled lines are drawn in code, and the answer text sits on them like handwriting.
+- Or choose **Classic**, the original look, or **Heights**, a maroon, gold and ivory look with a serif display face. Index Card and Heights both have a matching dark mode, and the widget follows your choice.
 
 ---
 
