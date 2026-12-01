@@ -129,4 +129,37 @@ struct ColdCallPolicyTests {
         plain.recentQuestions = ["Older wording?", "Newest wording?"]
         #expect(ColdCallPolicy.fallbackQuestion(for: plain) == "Newest wording?")
     }
+
+    @Test func wordingThatUsesTheAnswersKeyWordsLeaks() {
+        let question = "What does the EOQ formula minimize?"
+        let answer = "The total of ordering costs and holding costs for inventory."
+        // Sass with a clue in it gives the answer away.
+        #expect(ColdCallPolicy.leaksAnswer("Come on, genius: what does EOQ minimize, besides your holding costs?",
+                                           question: question, answer: answer))
+        // A different form of the same word still counts ("inventories" vs "inventory").
+        #expect(ColdCallPolicy.leaksAnswer("What do inventories have to do with EOQ?", question: question, answer: answer))
+        // Attitude without a clue is fine.
+        #expect(!ColdCallPolicy.leaksAnswer("Alright, superstar: what exactly does the EOQ formula minimize?",
+                                            question: question, answer: answer))
+    }
+
+    @Test func wordsAlreadyInTheQuestionDontCountAsLeaks() {
+        // "Present value" is in the question, so repeating it gives nothing away.
+        #expect(!ColdCallPolicy.leaksAnswer("Quick one: how do you work out a present value?",
+                                            question: "How do you calculate present value?",
+                                            answer: "Discount future cash flows back to today's value at the required rate."))
+        #expect(ColdCallPolicy.leaksAnswer("How do you discount your way to a present value?",
+                                           question: "How do you calculate present value?",
+                                           answer: "Discount future cash flows back to today's value at the required rate."))
+    }
+
+    @Test func fallbackSkipsSavedWordingsThatLeak() {
+        var card = card("c2", dueInDays: 0)
+        card.front = "What is working capital?"
+        card.back = "Current assets minus current liabilities."
+        card.recentQuestions = ["Define working capital for me.", "Is working capital just liabilities subtracted from assets?"]
+        #expect(ColdCallPolicy.fallbackQuestion(for: card) == "Define working capital for me.")
+        card.recentQuestions = ["Is working capital just liabilities subtracted from assets?"]
+        #expect(ColdCallPolicy.fallbackQuestion(for: card) == "What is working capital?")
+    }
 }

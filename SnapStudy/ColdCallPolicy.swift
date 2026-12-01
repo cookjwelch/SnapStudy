@@ -114,7 +114,8 @@ enum ColdCallPolicy {
     private static let commonWords: Set<String> = [
         "about", "after", "again", "being", "because", "between", "could", "every", "other", "should",
         "their", "there", "these", "those", "through", "under", "until", "where", "which", "while",
-        "within", "without", "would",
+        "within", "without", "would", "always", "never", "often", "something", "things", "means",
+        "really", "rather", "using", "makes", "doing", "going",
     ]
 
     // MARK: Asking each card a new way
@@ -135,10 +136,27 @@ enum ColdCallPolicy {
         return Array(kept.suffix(rememberedQuestions))
     }
 
-    /// What to ask when Gemini can't reword the card: the last natural wording if
-    /// there is one, otherwise the card exactly as written.
+    /// What to ask when Gemini can't reword the card: the last natural wording that
+    /// doesn't give the answer away, otherwise the card exactly as written.
     static func fallbackQuestion(for card: Card) -> String {
-        card.recentQuestions?.last ?? card.front
+        card.recentQuestions?.last { !leaksAnswer($0, question: card.front, answer: card.back) } ?? card.front
+    }
+
+    /// True when a reworded question gives part of the answer away: it uses a key word
+    /// from the card's answer that the original question didn't already contain. Key
+    /// words have 5 or more letters and aren't common words, and they match on their
+    /// first 5 letters, so "inventories" counts as "inventory". The AI is told not to
+    /// hint; this check makes sure, because a playful tone can slip a clue in.
+    static func leaksAnswer(_ wording: String, question: String, answer: String) -> Bool {
+        let giveaways = keyStems(answer).subtracting(keyStems(question))
+        return !giveaways.isDisjoint(with: keyStems(wording))
+    }
+
+    private static func keyStems(_ text: String) -> Set<String> {
+        Set(text.lowercased()
+            .components(separatedBy: CharacterSet.letters.inverted)
+            .filter { $0.count >= 5 && !commonWords.contains($0) }
+            .map { String($0.prefix(5)) })
     }
 
     private static func atMostHard(_ rating: Rating) -> Rating {
